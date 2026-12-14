@@ -1,6 +1,7 @@
 """Coordinate access to the four HBnB repositories."""
 from threading import RLock
 
+from app.models.amenity import Amenity
 from app.models.user import User, normalize_email
 from app.persistence.repository import InMemoryRepository
 
@@ -63,3 +64,28 @@ class HBnBFacade:
     def get_amenity(self, amenity_id):
         """Find an amenity by id."""
         return self.amenity_repo.get(amenity_id)
+
+    @staticmethod
+    def _check_amenity_data(data):
+        """Only the name can be supplied by clients."""
+        if not isinstance(data, dict) or set(data) != {"name"}:
+            raise ValueError("Expected a JSON object with only the name field")
+
+    def create_amenity(self, amenity_data):
+        """Validate and persist a new amenity."""
+        self._check_amenity_data(amenity_data)
+        amenity = Amenity(**amenity_data)
+        self.amenity_repo.add(amenity)
+        return amenity
+
+    def get_all_amenities(self):
+        """Retrieve all amenities through the repository interface."""
+        return self.amenity_repo.get_all()
+
+    def update_amenity(self, amenity_id, amenity_data):
+        """Rename an existing amenity or return None for a missing id."""
+        if self.get_amenity(amenity_id) is None:
+            return None
+        self._check_amenity_data(amenity_data)
+        self.amenity_repo.update(amenity_id, amenity_data)
+        return self.get_amenity(amenity_id)

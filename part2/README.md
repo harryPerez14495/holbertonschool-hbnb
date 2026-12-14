@@ -1,6 +1,6 @@
-# HBnB · Part 2 · Tasks 0–2
+# HBnB · Part 2 · Tasks 0–3
 
-Flask-RESTX exposes user profiles through a facade and in-memory repositories.
+Flask-RESTX exposes user profiles and amenities through a facade and in-memory repositories.
 Restarting the service clears the data. Use test data only.
 
 ## Run locally
@@ -29,7 +29,7 @@ Set SECRET_KEY in the environment before enabling features that use sessions.
 ## Design
 
 - `app/__init__.py` builds each Flask application and registers the API.
-- `app/api/v1/` implements users and reserves the other namespaces.
+- `app/api/v1/` implements users and amenities and reserves the other namespaces.
 - `app/models/` contains the core entities.
 - `app/services/` exposes a facade for the current Flask application. Use
   `from app.services import facade` in a request or app context. Outside Flask
@@ -115,3 +115,33 @@ curl -i -X PUT -H 'Content-Type: application/json' -d '{"first_name":"Eva"}' "${
 ```
 
 Run the HTTP tests independently with `.venv/bin/python -m unittest -v tests.test_users_api`.
+
+## Task 3 — Amenity endpoints
+
+All writes accept a JSON object with a single name string. The Amenity model
+trims surrounding whitespace and accepts 1–50 characters. Names need not be
+unique. Use the UUID to address a specific amenity. Responses expose only
+id and name. Renaming preserves existing links to places.
+
+| Method | Path | Success |
+| --- | --- | --- |
+| POST | /api/v1/amenities/ | 201 created amenity |
+| GET | /api/v1/amenities/ | 200 array of amenities, initially [] |
+| GET | /api/v1/amenities/{amenity_id} | 200 amenity |
+| PUT | /api/v1/amenities/{amenity_id} | 200 updated amenity |
+
+Invalid payloads return 400. Unknown IDs return 404 with
+`{"error":"Amenity not found"}`. DELETE is unavailable (405).
+Run the server with `.venv/bin/python run.py` and use another terminal for cURL.
+
+```bash
+url=http://127.0.0.1:5000/api/v1/amenities/
+item=$(curl -fsS -H 'Content-Type: application/json' -d '{"name":"Wi-Fi"}' "$url")
+echo "$item"
+aid=$(echo "$item" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+curl -i "$url"
+curl -i "${url}${aid}"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"name":"Pool"}' "${url}${aid}"
+```
+
+Run `.venv/bin/python -m unittest -v tests.test_amenities_api` for just this task.
