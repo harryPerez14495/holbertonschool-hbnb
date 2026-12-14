@@ -42,7 +42,7 @@ class PlaceApiTests(unittest.TestCase):
         self.assertEqual(item["owner"], {k: self.owner[k] for k in
                                          ("id", "first_name", "last_name")})
         self.assertEqual(item["amenities"], [self.wifi])
-        self.assertNotIn("reviews", item)
+        self.assertEqual(item["reviews"], [])
         self.assertEqual(self.service.get_place(item["id"]).title, "Casa")
 
     def test_optional_fields(self):
@@ -63,7 +63,7 @@ class PlaceApiTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json["owner"]["first_name"], "Eva")
         self.assertEqual(result.json["amenities"][0]["name"], "Fiber")
-        self.assertNotIn("reviews", result.json)
+        self.assertEqual(result.json["reviews"], [])
 
     def test_missing_required(self):
         for key in ("owner_id", "latitude", "longitude", "title", "price"):
@@ -164,4 +164,4 @@ class PlaceApiTests(unittest.TestCase):
         detail = spec["paths"][URL + "{place_id}"]
         self.assertTrue({"get", "put"}.issubset(detail))
         self.assertNotIn("delete", detail)
-        self.assertNotIn("reviews", spec["definitions"]["Place"]["properties"])
+        self.assertIn("reviews", spec["definitions"]["Place"]["properties"])

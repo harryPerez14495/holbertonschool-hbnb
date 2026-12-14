@@ -1,6 +1,6 @@
-# HBnB · Part 2 · Tasks 0–4
+# HBnB · Part 2 · Tasks 0–5
 
-Flask-RESTX exposes user profiles, amenities and places through a facade and in-memory repositories.
+Flask-RESTX exposes user profiles, amenities, places and reviews through a facade and in-memory repositories.
 Restarting the service clears the data. Use test data only.
 
 ## Run locally
@@ -29,7 +29,7 @@ Set SECRET_KEY in the environment before enabling features that use sessions.
 ## Design
 
 - `app/__init__.py` builds each Flask application and registers the API.
-- `app/api/v1/` implements users, amenities and places.
+- `app/api/v1/` implements users, amenities, places and reviews.
 - `app/models/` contains the core entities.
 - `app/services/` exposes a facade for the current Flask application. Use
   `from app.services import facade` in a request or app context. Outside Flask
@@ -163,7 +163,7 @@ of distinct existing amenity IDs. PUT keeps omitted fields, replaces supplied
 amenities and clears links for an empty array. The owner cannot be changed.
 Every place response contains id, title, description, price, latitude,
 longitude, owner_id, owner (id, first_name, last_name) and amenities (id, name).
-Reviews are outside this API. Invalid data or references return 400.
+Places include a read-only reviews array. Invalid data or references return 400.
 A missing place returns 404. DELETE returns 405.
 
 Start the server once with `.venv/bin/python run.py`. In another terminal use
@@ -183,3 +183,41 @@ curl -i -X PUT -H 'Content-Type: application/json' -d '{"price":110}' "$api/plac
 ```
 
 Run `.venv/bin/python -m unittest -v tests.test_places_api` for this task.
+
+## Task 5 — Review endpoints
+
+| Method | Route | Success |
+| --- | --- | --- |
+| POST | /api/v1/reviews/ | 201 with the created review |
+| GET | /api/v1/reviews/ | 200 with an array of reviews |
+| GET | /api/v1/reviews/{review_id} | 200 with one review |
+| PUT | /api/v1/reviews/{review_id} | 200 with the updated review |
+| DELETE | /api/v1/reviews/{review_id} | 200 with a confirmation message |
+| GET | /api/v1/places/{place_id}/reviews | 200 with this place's reviews |
+
+Send text (nonblank), rating (integer 1–5), user_id and place_id as JSON.
+The server adds an id. Both referenced objects must already exist. PUT accepts
+text, rating or both. It cannot transfer a review to another author or place.
+Invalid input and invalid creation references return 400. Unknown resource
+IDs on item routes return 404. Existing places without reviews return [] on
+the nested route. Place responses embed the same reviews without expanding
+author or place objects. DELETE removes the review from storage and both
+relationships. Users, amenities and places do not support DELETE.
+
+In the same shell used for the Task 4 example, use the existing place and
+server. Run the example once with a fresh test email.
+
+```bash
+author=$(post users '{"first_name":"Luis","last_name":"Cruz","email":"guest@example.org"}' | read_id)
+body=$(printf '{"text":"Great stay","rating":5,"user_id":"%s","place_id":"%s"}' "$author" "$place")
+rid=$(post reviews "$body" | read_id)
+curl -i "$api/reviews/"
+curl -i "$api/reviews/$rid"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"rating":4}' "$api/reviews/$rid"
+curl -i "$api/places/$place/reviews"
+curl -i -X DELETE "$api/reviews/$rid"
+curl -i "$api/places/$place/reviews"
+```
+
+Run `.venv/bin/python -m unittest -v tests.test_reviews_api` for this task
+and `.venv/bin/python -m unittest discover -v` for the complete suite.

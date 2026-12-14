@@ -3,6 +3,7 @@ from threading import RLock
 
 from app.models.amenity import Amenity
 from app.models.place import Place
+from app.models.review import Review
 from app.models.user import User, normalize_email
 from app.persistence.repository import InMemoryRepository
 
@@ -12,6 +13,7 @@ class HBnBFacade:
 
     def __init__(self, repository_factory=InMemoryRepository):
         self._users_lock = RLock()
+        self._reviews_lock = RLock()
         self.user_repo = repository_factory()
         self.place_repo = repository_factory()
         self.review_repo = repository_factory()
@@ -155,3 +157,64 @@ class HBnBFacade:
             for item in amenities:
                 place.add_amenity(item)
         return place
+
+    def get_all_reviews(self):
+        """Return all stored reviews."""
+        with self._reviews_lock:
+            return self.review_repo.get_all()
+
+    def get_reviews_by_place(self, place_id):
+        """Distinguish an unknown place from one with no reviews."""
+        with self._reviews_lock:
+            place = self.get_place(place_id)
+            return None if place is None else place.reviews
+
+    def create_review(self, review_data):
+        """Validate both references before attaching a review."""
+        required = {"text", "rating", "place_id", "user_id"}
+        if not isinstance(review_data, dict) or set(review_data) != required:
+            raise ValueError("Expected text, rating, user_id and place_id")
+        for key in ("user_id", "place_id"):
+            value = review_data[key]
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Invalid {key}")
+        user = self.get_user(review_data["user_id"])
+        place = self.get_place(review_data["place_id"])
+        if user is None or place is None:
+            raise ValueError("Invalid user or place")
+        with self._reviews_lock:
+            review = Review(text=review_data["text"], rating=review_data["rating"],
+                            place=place, user=user)
+            try:
+                self.review_repo.add(review)
+            except Exception:
+                place.remove_review(review)
+                raise
+            return review
+
+    def update_review(self, review_id, review_data):
+        """Validate all changes together without transferring ownership."""
+        with self._reviews_lock:
+            review = self.get_review(review_id)
+            if review is None:
+                return None
+            if not isinstance(review_data, dict):
+                raise ValueError("Expected a JSON object")
+            data = review_data.copy()
+            for key in ("place_id", "user_id"):
+                if key in data and data.pop(key) != getattr(review, key):
+                    raise ValueError(f"Cannot change {key}")
+            if not data or set(data) - {"text", "rating"}:
+                raise ValueError("Supply text or rating")
+            self.review_repo.update(review_id, data)
+            return self.get_review(review_id)
+
+    def delete_review(self, review_id):
+        """Remove one review from storage, its author and its place."""
+        with self._reviews_lock:
+            review = self.get_review(review_id)
+            if review is None:
+                return False
+            self.review_repo.delete(review_id)
+            review.place.remove_review(review)
+            return True

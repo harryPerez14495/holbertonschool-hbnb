@@ -3,6 +3,7 @@ from flask import request
 from flask_restx import Namespace, Resource, fields
 
 from app.services import facade
+from .reviews import review_model, serialize_review
 
 api = Namespace("places", description="Create, browse and edit places")
 
@@ -37,12 +38,13 @@ feature = api.model("PlaceAmenity", {
 })
 output = api.model("Place", dict(
     listing_fields(True), id=fields.String(required=True),
-    owner=fields.Nested(owner_model), amenities=fields.List(fields.Nested(feature))))
+    owner=fields.Nested(owner_model), amenities=fields.List(fields.Nested(feature)),
+    reviews=fields.List(fields.Nested(review_model))))
 error = api.model("PlaceError", {"error": fields.String(required=True)})
 
 
 def serialize(place):
-    """Expose public owner details and current amenity names only."""
+    """Expose public owner details and linked amenities and reviews."""
     owner = place.owner
     return {
         "id": place.id, "title": place.title, "description": place.description,
@@ -50,6 +52,7 @@ def serialize(place):
         "longitude": place.longitude, "owner_id": place.owner_id,
         "owner": {"id": owner.id, "first_name": owner.first_name,
                   "last_name": owner.last_name},
+        "reviews": [serialize_review(r) for r in place.reviews],
         "amenities": [{"id": a.id, "name": a.name} for a in place.amenities],
     }
 
@@ -101,3 +104,18 @@ class PlaceResource(Resource):
         if place is None:
             return {"error": "Place not found"}, 404
         return serialize(place), 200
+
+
+@api.route("/<string:place_id>/reviews", strict_slashes=False)
+@api.param("place_id", "Place UUID")
+class PlaceReviews(Resource):
+    """Expose the reviews for a single place."""
+
+    @api.response(200, "Reviews for the place", [review_model])
+    @api.response(404, "Place not found", error)
+    def get(self, place_id):
+        """Return an empty array for a place with no reviews."""
+        reviews = facade.get_reviews_by_place(place_id)
+        if reviews is None:
+            return {"error": "Place not found"}, 404
+        return [serialize_review(review) for review in reviews], 200
