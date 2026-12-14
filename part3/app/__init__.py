@@ -2,6 +2,7 @@
 from collections.abc import Mapping
 
 from flask import Flask
+from flask_bcrypt import Bcrypt
 from flask_restx import Api
 
 from app.api.v1 import namespaces
@@ -23,6 +24,7 @@ def create_app(config_class="config.DevelopmentConfig"):
     elif config_class is not None:
         app.config.from_object(config_class)
 
+    app.extensions["bcrypt"] = Bcrypt(app)
     app.extensions["hbnb_facade"] = HBnBFacade()
     api = Api(app, version="1.0", title="HBnB API",
               description="HBnB Application API", doc="/api/v1/")

@@ -5,6 +5,7 @@ import os
 class Config:
     """Use conservative defaults and obtain any signing key externally."""
 
+    BCRYPT_LOG_ROUNDS = 12
     SECRET_KEY = os.environ.get("SECRET_KEY")
     DEBUG = False
     TESTING = False
@@ -20,6 +21,7 @@ class TestingConfig(Config):
     """Enable Flask's test mode without the interactive debugger."""
 
     TESTING = True
+    BCRYPT_LOG_ROUNDS = 4  # Synthetic test fixtures only.
 
 
 class ProductionConfig(Config):

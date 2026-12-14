@@ -34,6 +34,8 @@ class HBnBFacade:
 
     def create_user(self, user_data):
         """Register a user with a unique normalized email."""
+        if not isinstance(user_data, dict) or "password" not in user_data:
+            raise ValueError("Password is required")
         user = User(**user_data)
         with self._users_lock:
             if self.get_user_by_email(user.email) is not None:

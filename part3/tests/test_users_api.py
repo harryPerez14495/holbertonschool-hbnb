@@ -1,7 +1,7 @@
 """Exercise the HTTP contract for Task 2 using isolated Flask apps."""
 import unittest
 
-from werkzeug.security import check_password_hash
+from bcrypt import checkpw
 
 from app import create_app
 
@@ -15,6 +15,7 @@ class UserApiTests(unittest.TestCase):
         self.client = self.app.test_client()
 
     def register(self, **extra):
+        extra.setdefault("password", "example-test-only")
         response = self.client.post(URL, json=dict(DATA, **extra))
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(set(response.json), set(DATA) | {"id"})
@@ -52,7 +53,8 @@ class UserApiTests(unittest.TestCase):
 
     def test_duplicate(self):
         self.register()
-        result = self.client.post(URL, json=dict(DATA, email=" ANA@EXAMPLE.ORG "))
+        result = self.client.post(URL, json=dict(
+            DATA, email=" ANA@EXAMPLE.ORG ", password="test-only"))
         self.assertEqual(result.status_code, 400)
         self.assertEqual(len(self.client.get(URL).json), 1)
 
@@ -69,7 +71,7 @@ class UserApiTests(unittest.TestCase):
         user = self.register(password=value)
         url = URL + user["id"]
         stored = self.app.extensions["hbnb_facade"].get_user(user["id"])
-        self.assertTrue(check_password_hash(stored._password_hash, value))
+        self.assertTrue(checkpw(value.encode(), stored.password.encode()))
         self.assertNotIn(value, vars(stored).values())
         for response in (self.client.get(URL), self.client.get(url),
                          self.client.put(url, json={"last_name": "Paz"})):
@@ -82,6 +84,8 @@ class UserApiTests(unittest.TestCase):
                      dict(DATA, email="bad"), dict(DATA, last_name=9),
                      dict(DATA, password=None), dict(DATA, is_admin=True)):
             with self.subTest(data=data):
+                if isinstance(data, dict) and data:
+                    data.setdefault("password", "test-only")
                 self.assertEqual(self.client.post(URL, json=data).status_code, 400)
         self.assertEqual(self.client.get(URL).json, [])
 

@@ -13,8 +13,8 @@ profile = {
 user_model = api.model("User", dict(profile, id=fields.String(required=True)))
 registration = api.model("UserRegistration", dict(
     profile, password=fields.String(
-        description="Optional at registration only. Never returned.",
-        min_length=1, max_length=256)))
+        required=True, description="Required at signup. Up to 72 UTF-8 bytes.",
+        min_length=1, max_length=72)))
 changes = api.model("UserUpdate", {
     "first_name": fields.String(min_length=1, max_length=50),
     "last_name": fields.String(min_length=1, max_length=50),
@@ -36,9 +36,9 @@ def payload(create=False):
         raise ValueError("Expected a non-empty JSON object")
     allowed = set(profile)
     if create:
-        if not allowed.issubset(data):
-            raise ValueError("first_name, last_name and email are required")
         allowed.add("password")
+        if not allowed.issubset(data):
+            raise ValueError("first_name, last_name, email and password are required")
     if set(data) - allowed:
         raise ValueError("Unsupported field")
     if any(not isinstance(v, str) or not v.strip() for v in data.values()):

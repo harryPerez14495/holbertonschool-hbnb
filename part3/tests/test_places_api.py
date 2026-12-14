@@ -15,7 +15,7 @@ class PlaceApiTests(unittest.TestCase):
         self.client = app.test_client()
         self.service = app.extensions["hbnb_facade"]
         self.owner = self.client.post(USERS, json={
-            "first_name": "Ana", "last_name": "Díaz", "email": "ana@example.org"
+            "password": "test-only", "first_name": "Ana", "last_name": "Díaz", "email": "ana@example.org"
         }).json
         self.wifi = self.feature("Wi-Fi")
         self.pool = self.feature("Pool")
@@ -141,7 +141,7 @@ class PlaceApiTests(unittest.TestCase):
     def test_owner_protection(self):
         item = self.create()
         other = self.client.post(USERS, json=dict(
-            first_name="Luis", last_name="Cruz", email="luis@example.org")).json
+            password="test-only", first_name="Luis", last_name="Cruz", email="luis@example.org")).json
         url = URL + item["id"]
         result = self.client.put(url, json={"owner_id": other["id"]})
         self.assertEqual(result.status_code, 400)

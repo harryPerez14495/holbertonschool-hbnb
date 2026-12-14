@@ -2,14 +2,18 @@
 import unittest
 from uuid import UUID
 
+from app import create_app
 from app.models import Amenity, BaseModel, Place, Review, User
 from app.services.facade import HBnBFacade
 
 
 class ModelTests(unittest.TestCase):
     def setUp(self):
-        self.owner = User("Ana", "Díaz", "Ana@example.org")
-        self.guest = User("Luis", "Cruz", "luis@example.org")
+        context = create_app("testing").app_context()
+        context.push()
+        self.addCleanup(context.pop)
+        self.owner = User("Ana", "Díaz", "Ana@example.org", password="test-only")
+        self.guest = User("Luis", "Cruz", "luis@example.org", password="test-only")
         self.place = Place("Casa", "Ponce", 85, 18.01, -66.61, self.owner)
 
     def test_identity(self):
@@ -38,7 +42,8 @@ class ModelTests(unittest.TestCase):
 
     def test_email_uniqueness(self):
         service = HBnBFacade()
-        data = dict(first_name="Ana", last_name="Díaz", email=self.owner.email)
+        data = dict(first_name="Ana", last_name="Díaz", email=self.owner.email,
+                    password="test-only")
         user = service.create_user(data)
         with self.assertRaises(ValueError):
             service.create_user(dict(data, email=" ANA@EXAMPLE.ORG "))

@@ -9,7 +9,7 @@ class ValidationTests(unittest.TestCase):
     def setUp(self):
         self.client = create_app("testing").test_client()
         self.user = self.client.post("/api/v1/users/", json=dict(
-            first_name="Luis", last_name="Ríos", email="luis@example.org")).json
+            password="test-only", first_name="Luis", last_name="Ríos", email="luis@example.org")).json
         self.fields = dict(title="Casa", price=10, latitude=0, longitude=0,
                            owner_id=self.user["id"])
         self.url = "/api/v1/places/"

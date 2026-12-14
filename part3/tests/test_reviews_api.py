@@ -22,7 +22,7 @@ class ReviewApiTests(unittest.TestCase):
                          user_id=self.author, place_id=self.place)
 
     def user(self, name):
-        data = dict(first_name=name, last_name="Ríos",
+        data = dict(password="test-only", first_name=name, last_name="Ríos",
                     email=name.lower().replace("í", "i") + "@example.org")
         return self.client.post(USERS, json=data).json["id"]
 

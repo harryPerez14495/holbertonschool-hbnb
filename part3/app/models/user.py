@@ -1,7 +1,7 @@
 """Represent a person who can own places and write reviews."""
 import re
 
-from werkzeug.security import generate_password_hash
+from app.extensions import password_hasher
 
 from .base_model import BaseModel, Field, text
 
@@ -38,19 +38,49 @@ class User(BaseModel):
     email = Field(normalize_email)
     is_admin = Field(boolean)
 
-    def __init__(self, first_name, last_name, email, is_admin=False,
-                 password=None):
+    def __init__(self, first_name, last_name, email, password, is_admin=False):
         super().__init__(first_name=first_name, last_name=last_name,
                          email=email, is_admin=is_admin)
-        self._password_hash = None
-        if password is not None:
-            if (not isinstance(password, str) or not password.strip()
-                    or len(password) > 256):
-                raise ValueError("Invalid password")
-            self._password_hash = generate_password_hash(
-                password, method="pbkdf2:sha256:600000")
+        self._password_hash = self._updated_hash(password)
         self._places = {}
         self._reviews = {}
+
+    @staticmethod
+    def _validate_password(password):
+        """Enforce bcrypt's byte limit without changing the original text."""
+        if not isinstance(password, str) or not password.strip():
+            raise ValueError("Password must be a non-blank string")
+        try:
+            size = len(password.encode("utf-8"))
+        except UnicodeEncodeError:
+            raise ValueError("Invalid password encoding") from None
+        if size > 72:
+            raise ValueError("Password exceeds 72 UTF-8 bytes")
+
+    @classmethod
+    def _updated_hash(cls, password):
+        """Generate a newly salted bcrypt hash for the repository."""
+        cls._validate_password(password)
+        return password_hasher().generate_password_hash(password).decode("utf-8")
+
+    @property
+    def password(self):
+        """Expose the hash for internal use only."""
+        return self._password_hash
+
+    def hash_password(self, password):
+        """Replace the credential only after successful validation."""
+        self._password_hash = self._updated_hash(password)
+        self.save()
+
+    def verify_password(self, password):
+        """Compare a candidate against the stored bcrypt hash."""
+        try:
+            self._validate_password(password)
+            return password_hasher().check_password_hash(
+                self._password_hash, password)
+        except ValueError:
+            return False
 
     @property
     def places(self):

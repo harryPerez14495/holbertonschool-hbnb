@@ -83,7 +83,7 @@ class AmenityTests(unittest.TestCase):
     def test_place_links(self):
         item = self.create()
         amenity = self.service.get_amenity(item["id"])
-        owner = User("Ana", "Díaz", "ana@example.org")
+        owner = User("Ana", "Díaz", "ana@example.org", password="test-only")
         place = Place("Casa", "Ponce", 80, 18, -66, owner)
         place.add_amenity(amenity)
         res = self.client.put(URL + item["id"], json={"name": "Pool"})
