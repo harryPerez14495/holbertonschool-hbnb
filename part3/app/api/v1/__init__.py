@@ -1,4 +1,4 @@
 """Register versioned namespaces with Flask-RESTX."""
-from . import amenities, places, reviews, users
+from . import amenities, auth, places, reviews, users
 
-namespaces = (users.api, places.api, reviews.api, amenities.api)
+namespaces = (auth.api, users.api, places.api, reviews.api, amenities.api)

@@ -1,4 +1,4 @@
-# HBnB · Part 3 · Tasks 0–1
+# HBnB · Part 3 · Tasks 0–2
 
 The application factory in `app/__init__.py` loads configuration before
 initializing the facade and registering Flask-RESTX namespaces. Each app has
@@ -52,7 +52,7 @@ custom = create_app({"TESTING": True, "DEBUG": False})
 Set SECRET_KEY in the environment before importing the app for features
 that require signing. Keep secrets out of Git. Only use the development
 server on loopback with synthetic records. The production profile only
-configures flags. JWT, access control, SQLAlchemy and database persistence
+configures flags. Role-based access control, SQLAlchemy and database persistence
 are separate tasks. Restarting the process clears all data.
 
 ## References
@@ -68,7 +68,7 @@ Send a nonblank string of at most 72 UTF-8 bytes. Longer inputs return
 The model stores a salted bcrypt hash. verify_password checks a candidate
 and hash_password replaces the stored hash. The API returns only id,
 first_name, last_name and email. The hash is never serialized. PUT cannot
-change the password or administrator status. There is no login route yet.
+change the password or administrator status.
 
 Development and production use cost 12. Only the isolated testing profile
 uses cost 4 to speed up synthetic fixtures. Never use it for real accounts.
@@ -84,3 +84,37 @@ curl -i http://127.0.0.1:5000/api/v1/users/
 Expect 201 for registration, 200 for listing, and 400 for duplicate emails
 or missing passwords. GET /api/v1/users/{user_id} returns 404 for an unknown ID.
 Use only synthetic data. Part 2 remains independent and unchanged.
+
+## Task 2 — JWT authentication
+
+Set JWT_SECRET_KEY to a private random key of at least 32 bytes before starting
+the application. For a local session you can run the following in part3.
+
+```bash
+export JWT_SECRET_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))')"
+.venv/bin/python run.py
+```
+
+Without that variable each app generates a temporary key. Restarting clears
+users and invalidates local tokens. Keep credentials and keys out of Git.
+Use HTTPS outside localhost. Never log or share a bearer token.
+
+Register Ana using the example above, then run in a second shell.
+
+```bash
+base=http://127.0.0.1:5000/api/v1/auth
+token=$(curl -fsS -H 'Content-Type: application/json' -d '{"email":"ana@example.org","password":"local-test-only"}' "$base/login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+curl -i "$base/protected"
+curl -i -H "Authorization: Bearer $token" "$base/protected"
+unset token
+```
+
+POST /api/v1/auth/login returns 200 with access_token, 400 for an invalid
+body and 401 for invalid credentials. The signed token expires after 15
+minutes. Its subject is the user ID and is_admin comes from the stored user.
+GET /api/v1/auth/protected returns 401 without a valid access token or 200
+with user_id, is_admin and a greeting. In Swagger use Authorize and enter
+Bearer followed by a space and the token. Existing resource routes are
+unchanged. Role restrictions are a later task.
+
+Run `.venv/bin/python -m unittest -v tests.test_auth` from part3.

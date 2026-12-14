@@ -1,11 +1,15 @@
 """Configuration profiles for HBnB Part 3."""
 import os
+from datetime import timedelta
 
 
 class Config:
     """Use conservative defaults and obtain any signing key externally."""
 
     BCRYPT_LOG_ROUNDS = 12
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)
+    JWT_TOKEN_LOCATION = ["headers"]
     SECRET_KEY = os.environ.get("SECRET_KEY")
     DEBUG = False
     TESTING = False

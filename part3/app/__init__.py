@@ -1,9 +1,13 @@
 """Application factory for independently configured HBnB instances."""
+import secrets
 from collections.abc import Mapping
 
 from flask import Flask
 from flask_bcrypt import Bcrypt
+from flask_jwt_extended import JWTManager
+from flask_jwt_extended.exceptions import JWTExtendedException
 from flask_restx import Api
+from jwt.exceptions import InvalidTokenError
 
 from app.api.v1 import namespaces
 from app.services import HBnBFacade
@@ -24,10 +28,28 @@ def create_app(config_class="config.DevelopmentConfig"):
     elif config_class is not None:
         app.config.from_object(config_class)
 
+    key = app.config.get("JWT_SECRET_KEY")
+    if key is None:
+        app.config["JWT_SECRET_KEY"] = secrets.token_hex(32)
+    elif not isinstance(key, str) or len(key.strip().encode()) < 32:
+        raise ValueError("JWT_SECRET_KEY requires at least 32 bytes")
+    JWTManager(app)
     app.extensions["bcrypt"] = Bcrypt(app)
     app.extensions["hbnb_facade"] = HBnBFacade()
-    api = Api(app, version="1.0", title="HBnB API",
+    auth = {"Bearer": {"type": "apiKey", "in": "header",
+                       "name": "Authorization",
+                       "description": "Enter Bearer followed by the access token"}}
+    api = Api(app, authorizations=auth, version="1.0", title="HBnB API",
               description="HBnB Application API", doc="/api/v1/")
+
+    @api.errorhandler(JWTExtendedException)
+    @api.errorhandler(InvalidTokenError)
+    def invalid_token(error):
+        """Translate token errors intercepted by Flask-RESTX."""
+        return {"message": "Valid access token required"}, 401, {
+            "WWW-Authenticate": "Bearer"
+        }
+
     for namespace in namespaces:
         api.add_namespace(namespace, path="/api/v1/" + namespace.name)
     return app
