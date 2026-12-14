@@ -48,3 +48,37 @@ Set SECRET_KEY in the environment before enabling features that use sessions.
 Check the course starter files and shared branch before integration.
 Run the eight tests and review the Swagger response together. Request the
 manual QA review after completing the full Part 2 assignment.
+
+## Task 1 — Core business logic
+
+The models now live in app/models. HTTP resources remain for subsequent tasks.
+Run `.venv/bin/python -m unittest discover -v` from part2.
+
+```python
+from app.models import User, Place, Amenity, Review
+
+owner = User("Ana", "Díaz", "ana@example.org")
+guest = User("Luis", "Cruz", "luis@example.org")
+home = Place("Casa", "Ponce", 85, 18.01, -66.61, owner)
+home.add_amenity(Amenity("Wi-Fi"))
+review = Review("Great stay", 5, home, guest)
+assert review in home.reviews and home in owner.places
+home.update({"price": 95})
+```
+
+### Design assumptions to compare with the team diagrams
+
+- IDs are UUID4 strings. Timestamps are UTC. Updates validate the whole
+  dictionary before changing fields. Identity, timestamps and relationships
+  cannot be overwritten through update().
+- User names and amenity names allow 1–50 characters. Titles allow 1–100.
+  Descriptions are optional. Prices are positive. Latitude and longitude
+  include both limits (±90 and ±180). Ratings are integers from 1 to 5.
+- Use HBnBFacade.create_user and update_user to enforce unique normalized
+  email addresses within one repository. Direct model changes only check
+  email format. Role permissions are outside this task.
+- Place construction links the owner. Review construction links its place
+  and author. Re-adding the same review or amenity is safe. Collection
+  properties return snapshots. Use add_amenity/remove_amenity and
+  add_review/remove_review to maintain links. Removing a link does not
+  delete a stored record. Persistence is explicit through the repositories.

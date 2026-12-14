@@ -1,4 +1,5 @@
 """Coordinate access to the four HBnB repositories."""
+from app.models.user import User, normalize_email
 from app.persistence.repository import InMemoryRepository
 
 
@@ -17,7 +18,29 @@ class HBnBFacade:
 
     def get_user_by_email(self, email):
         """Look up a user by email address."""
-        return self.user_repo.get_by_attribute("email", email)
+        return self.user_repo.get_by_attribute("email", normalize_email(email))
+
+    def create_user(self, user_data):
+        """Register a user with a unique normalized email."""
+        user = User(**user_data)
+        if self.get_user_by_email(user.email) is not None:
+            raise ValueError("Email already registered")
+        self.user_repo.add(user)
+        return user
+
+    def update_user(self, user_id, user_data):
+        """Reject email conflicts before changing the user."""
+        user = self.get_user(user_id)
+        if user is None:
+            return None
+        if not isinstance(user_data, dict):
+            raise ValueError("Expected a dictionary")
+        if "email" in user_data:
+            other = self.get_user_by_email(user_data["email"])
+            if other is not None and other.id != user_id:
+                raise ValueError("Email already registered")
+        self.user_repo.update(user_id, user_data)
+        return user
 
     def get_place(self, place_id):
         """Find a place by id."""
