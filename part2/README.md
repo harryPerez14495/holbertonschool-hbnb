@@ -1,8 +1,7 @@
-# HBnB · Part 2 · Task 0
+# HBnB · Part 2 · Tasks 0–2
 
-This package sets up Flask, Flask-RESTX, a service facade and in-memory storage.
-It covers project initialization. The domain classes and CRUD routes belong
-to later tasks. Swagger may show an empty list of operations at this stage.
+Flask-RESTX exposes user profiles through a facade and in-memory repositories.
+Restarting the service clears the data. Use test data only.
 
 ## Run locally
 
@@ -30,8 +29,8 @@ Set SECRET_KEY in the environment before enabling features that use sessions.
 ## Design
 
 - `app/__init__.py` builds each Flask application and registers the API.
-- `app/api/v1/` reserves users, places, reviews and amenities for future routes.
-- `app/models/` is the package for future business entities.
+- `app/api/v1/` implements users and reserves the other namespaces.
+- `app/models/` contains the core entities.
 - `app/services/` exposes a facade for the current Flask application. Use
   `from app.services import facade` in a request or app context. Outside Flask
   instantiate `HBnBFacade()` directly.
@@ -46,12 +45,12 @@ Set SECRET_KEY in the environment before enabling features that use sessions.
 ## Team review
 
 Check the course starter files and shared branch before integration.
-Run the eight tests and review the Swagger response together. Request the
+Run the tests and review the Swagger response together. Request the
 manual QA review after completing the full Part 2 assignment.
 
 ## Task 1 — Core business logic
 
-The models now live in app/models. HTTP resources remain for subsequent tasks.
+The models now live in app/models. Task 2 adds user resources below.
 Run `.venv/bin/python -m unittest discover -v` from part2.
 
 ```python
@@ -82,3 +81,37 @@ home.update({"price": 95})
   properties return snapshots. Use add_amenity/remove_amenity and
   add_review/remove_review to maintain links. Removing a link does not
   delete a stored record. Persistence is explicit through the repositories.
+
+## Task 2 — User endpoints
+
+The Swagger UI is at /api/v1/. Send JSON with Content-Type application/json.
+No authentication or role management is enabled. Run only on a local test server.
+
+| Method | Path | Input | Success |
+| --- | --- | --- | --- |
+| POST | /api/v1/users/ | first_name, last_name, email | 201 profile |
+| GET | /api/v1/users/ | none | 200 array, initially [] |
+| GET | /api/v1/users/{user_id} | none | 200 profile |
+| PUT | /api/v1/users/{user_id} | one or more of first_name, last_name, email | 200 updated profile |
+
+A profile contains exactly id, first_name, last_name and email. The id is a UUID
+string. Duplicate email, missing required fields, invalid JSON and unsupported
+fields return 400. A missing user returns 404 for valid requests. Errors from
+the handlers have the form `{"error":"User not found"}`. DELETE returns 405.
+An optional password on registration is hashed with Werkzeug. Neither the
+password nor its hash is serialized. PUT preserves omitted fields and rejects
+password, id and is_admin. Email uniqueness is case insensitive.
+
+Start the server with `.venv/bin/python run.py`. In a second terminal run
+
+```bash
+url=http://127.0.0.1:5000/api/v1/users/
+profile=$(curl -fsS -H 'Content-Type: application/json' -d '{"first_name":"Ana","last_name":"Diaz","email":"ana@example.org"}' "$url")
+echo "$profile"
+uid=$(echo "$profile" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+curl -i "$url"
+curl -i "${url}${uid}"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"first_name":"Eva"}' "${url}${uid}"
+```
+
+Run the HTTP tests independently with `.venv/bin/python -m unittest -v tests.test_users_api`.

@@ -1,6 +1,8 @@
 """Represent a person who can own places and write reviews."""
 import re
 
+from werkzeug.security import generate_password_hash
+
 from .base_model import BaseModel, Field, text
 
 
@@ -36,9 +38,17 @@ class User(BaseModel):
     email = Field(normalize_email)
     is_admin = Field(boolean)
 
-    def __init__(self, first_name, last_name, email, is_admin=False):
+    def __init__(self, first_name, last_name, email, is_admin=False,
+                 password=None):
         super().__init__(first_name=first_name, last_name=last_name,
                          email=email, is_admin=is_admin)
+        self._password_hash = None
+        if password is not None:
+            if (not isinstance(password, str) or not password.strip()
+                    or len(password) > 256):
+                raise ValueError("Invalid password")
+            self._password_hash = generate_password_hash(
+                password, method="pbkdf2:sha256:600000")
         self._places = {}
         self._reviews = {}
 
