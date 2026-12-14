@@ -1,6 +1,6 @@
-# HBnB · Part 2 · Tasks 0–3
+# HBnB · Part 2 · Tasks 0–4
 
-Flask-RESTX exposes user profiles and amenities through a facade and in-memory repositories.
+Flask-RESTX exposes user profiles, amenities and places through a facade and in-memory repositories.
 Restarting the service clears the data. Use test data only.
 
 ## Run locally
@@ -29,7 +29,7 @@ Set SECRET_KEY in the environment before enabling features that use sessions.
 ## Design
 
 - `app/__init__.py` builds each Flask application and registers the API.
-- `app/api/v1/` implements users and amenities and reserves the other namespaces.
+- `app/api/v1/` implements users, amenities and places.
 - `app/models/` contains the core entities.
 - `app/services/` exposes a facade for the current Flask application. Use
   `from app.services import facade` in a request or app context. Outside Flask
@@ -145,3 +145,41 @@ curl -i -X PUT -H 'Content-Type: application/json' -d '{"name":"Pool"}' "${url}$
 ```
 
 Run `.venv/bin/python -m unittest -v tests.test_amenities_api` for just this task.
+
+## Task 4 — Place endpoints
+
+| Method | Route | Successful response |
+| --- | --- | --- |
+| POST | /api/v1/places/ | 201 with a new place |
+| GET | /api/v1/places/ | 200 with a list of places |
+| GET | /api/v1/places/{place_id} | 200 with one place |
+| PUT | /api/v1/places/{place_id} | 200 with the updated place |
+
+Send a JSON object. A new place requires title (1–100 characters), a
+positive numeric price, latitude from −90 to 90, longitude from −180 to 180
+and an existing owner_id. Both coordinate intervals include their endpoints.
+The description and amenities are optional. For writes, amenities is an array
+of distinct existing amenity IDs. PUT keeps omitted fields, replaces supplied
+amenities and clears links for an empty array. The owner cannot be changed.
+Every place response contains id, title, description, price, latitude,
+longitude, owner_id, owner (id, first_name, last_name) and amenities (id, name).
+Reviews are outside this API. Invalid data or references return 400.
+A missing place returns 404. DELETE returns 405.
+
+Start the server once with `.venv/bin/python run.py`. In another terminal use
+the same server for every call because the repositories are in memory.
+
+```bash
+api=http://127.0.0.1:5000/api/v1
+post() { curl -fsS -H 'Content-Type: application/json' -d "$2" "$api/$1/"; }
+read_id() { python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
+owner=$(post users '{"first_name":"Luz","last_name":"Rios","email":"luz@example.org"}' | read_id)
+wifi=$(post amenities '{"name":"Wi-Fi"}' | read_id)
+data=$(printf '{"title":"Casa en Ponce","price":95,"latitude":18.01,"longitude":-66.61,"owner_id":"%s","amenities":["%s"]}' "$owner" "$wifi")
+place=$(post places "$data" | read_id)
+curl -i "$api/places/"
+curl -i "$api/places/$place"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"price":110}' "$api/places/$place"
+```
+
+Run `.venv/bin/python -m unittest -v tests.test_places_api` for this task.
