@@ -49,7 +49,7 @@ class PlaceApiTests(unittest.TestCase):
         del self.data["amenities"], self.data["description"]
         item = self.create()
         self.assertEqual(item["amenities"], [])
-        self.assertIsNone(item["description"])
+        self.assertEqual(item["description"], "")
 
     def test_list(self):
         items = [self.create(), self.create(title="Villa")]

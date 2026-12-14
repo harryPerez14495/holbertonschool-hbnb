@@ -104,6 +104,8 @@ class HBnBFacade:
         required = {"title", "price", "latitude", "longitude", "owner_id"}
         if set(data) - required - {"description", "amenities"}:
             raise ValueError("Unsupported place field")
+        if "description" in data and not isinstance(data["description"], str):
+            raise ValueError("Description must be a string")
         if current is None and not required.issubset(data):
             missing = sorted(required.difference(data))
             raise ValueError("Missing fields: " + ", ".join(missing))

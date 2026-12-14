@@ -1,0 +1,976 @@
+{
+  "basePath": "/",
+  "consumes": [
+    "application/json"
+  ],
+  "definitions": {
+    "Amenity": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/AmenityInput"
+        },
+        {
+          "properties": {
+            "id": {
+              "description": "Amenity UUID",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AmenityError": {
+      "properties": {
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "type": "object"
+    },
+    "AmenityInput": {
+      "properties": {
+        "name": {
+          "example": "Wi-Fi",
+          "maxLength": 50,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "Place": {
+      "properties": {
+        "amenities": {
+          "items": {
+            "$ref": "#/definitions/PlaceAmenity"
+          },
+          "type": "array"
+        },
+        "description": {
+          "description": "Optional. Defaults to empty text.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        "owner": {
+          "$ref": "#/definitions/PlaceOwner"
+        },
+        "owner_id": {
+          "description": "Existing user ID, fixed on creation",
+          "type": "string"
+        },
+        "price": {
+          "description": "Positive price",
+          "type": "number"
+        },
+        "reviews": {
+          "items": {
+            "$ref": "#/definitions/Review"
+          },
+          "type": "array"
+        },
+        "title": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "latitude",
+        "longitude",
+        "owner_id",
+        "price",
+        "title"
+      ],
+      "type": "object"
+    },
+    "PlaceAmenity": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "PlaceCreate": {
+      "properties": {
+        "amenities": {
+          "description": "Distinct amenity IDs. [] clears all links.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "description": "Optional. Defaults to empty text.",
+          "type": "string"
+        },
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        "owner_id": {
+          "description": "Existing user ID, fixed on creation",
+          "type": "string"
+        },
+        "price": {
+          "description": "Positive price",
+          "type": "number"
+        },
+        "title": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude",
+        "owner_id",
+        "price",
+        "title"
+      ],
+      "type": "object"
+    },
+    "PlaceError": {
+      "properties": {
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "type": "object"
+    },
+    "PlaceOwner": {
+      "properties": {
+        "first_name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "PlaceUpdate": {
+      "properties": {
+        "amenities": {
+          "description": "Distinct amenity IDs. [] clears all links.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "description": "Optional. Defaults to empty text.",
+          "type": "string"
+        },
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        "owner_id": {
+          "description": "Existing user ID, fixed on creation",
+          "type": "string"
+        },
+        "price": {
+          "description": "Positive price",
+          "type": "number"
+        },
+        "title": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Review": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/ReviewCreate"
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReviewCreate": {
+      "properties": {
+        "place_id": {
+          "description": "Existing place UUID",
+          "type": "string"
+        },
+        "rating": {
+          "maximum": 5,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "user_id": {
+          "description": "Existing author UUID",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place_id",
+        "rating",
+        "text",
+        "user_id"
+      ],
+      "type": "object"
+    },
+    "ReviewDeleted": {
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "ReviewError": {
+      "properties": {
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "type": "object"
+    },
+    "ReviewUpdate": {
+      "properties": {
+        "rating": {
+          "maximum": 5,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "User": {
+      "properties": {
+        "email": {
+          "example": "ana@example.org",
+          "maxLength": 254,
+          "type": "string"
+        },
+        "first_name": {
+          "maxLength": 50,
+          "minLength": 1,
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_name": {
+          "maxLength": 50,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "first_name",
+        "id",
+        "last_name"
+      ],
+      "type": "object"
+    },
+    "UserError": {
+      "properties": {
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "type": "object"
+    },
+    "UserRegistration": {
+      "properties": {
+        "email": {
+          "example": "ana@example.org",
+          "maxLength": 254,
+          "type": "string"
+        },
+        "first_name": {
+          "maxLength": 50,
+          "minLength": 1,
+          "type": "string"
+        },
+        "last_name": {
+          "maxLength": 50,
+          "minLength": 1,
+          "type": "string"
+        },
+        "password": {
+          "description": "Optional at registration only. Never returned.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "first_name",
+        "last_name"
+      ],
+      "type": "object"
+    },
+    "UserUpdate": {
+      "properties": {
+        "email": {
+          "maxLength": 254,
+          "type": "string"
+        },
+        "first_name": {
+          "maxLength": 50,
+          "minLength": 1,
+          "type": "string"
+        },
+        "last_name": {
+          "maxLength": 50,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "info": {
+    "description": "HBnB Application API",
+    "title": "HBnB API",
+    "version": "1.0"
+  },
+  "paths": {
+    "/api/v1/amenities/": {
+      "get": {
+        "operationId": "get_amenity_list",
+        "responses": {
+          "200": {
+            "description": "All amenities",
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/Amenity"
+              },
+              "type": "array"
+            }
+          }
+        },
+        "summary": "Return all amenities, including an empty list when appropriate",
+        "tags": [
+          "amenities"
+        ]
+      },
+      "post": {
+        "operationId": "post_amenity_list",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "payload",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AmenityInput"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Amenity created",
+            "schema": {
+              "$ref": "#/definitions/Amenity"
+            }
+          },
+          "400": {
+            "description": "Invalid amenity",
+            "schema": {
+              "$ref": "#/definitions/AmenityError"
+            }
+          }
+        },
+        "summary": "Create an amenity from its name",
+        "tags": [
+          "amenities"
+        ]
+      }
+    },
+    "/api/v1/amenities/{amenity_id}": {
+      "get": {
+        "operationId": "get_amenity_resource",
+        "responses": {
+          "200": {
+            "description": "Amenity details",
+            "schema": {
+              "$ref": "#/definitions/Amenity"
+            }
+          },
+          "404": {
+            "description": "Amenity not found",
+            "schema": {
+              "$ref": "#/definitions/AmenityError"
+            }
+          }
+        },
+        "summary": "Retrieve a single amenity",
+        "tags": [
+          "amenities"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "Amenity UUID",
+          "in": "path",
+          "name": "amenity_id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "put": {
+        "operationId": "put_amenity_resource",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "payload",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AmenityInput"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Amenity updated",
+            "schema": {
+              "$ref": "#/definitions/Amenity"
+            }
+          },
+          "400": {
+            "description": "Invalid amenity",
+            "schema": {
+              "$ref": "#/definitions/AmenityError"
+            }
+          },
+          "404": {
+            "description": "Amenity not found",
+            "schema": {
+              "$ref": "#/definitions/AmenityError"
+            }
+          }
+        },
+        "summary": "Rename an amenity while preserving its identity and links",
+        "tags": [
+          "amenities"
+        ]
+      }
+    },
+    "/api/v1/places/": {
+      "get": {
+        "operationId": "get_place_list",
+        "responses": {
+          "200": {
+            "description": "All listings",
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/Place"
+              },
+              "type": "array"
+            }
+          }
+        },
+        "summary": "List places with public owner and amenity details",
+        "tags": [
+          "places"
+        ]
+      },
+      "post": {
+        "operationId": "post_place_list",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "payload",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PlaceCreate"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Place created",
+            "schema": {
+              "$ref": "#/definitions/Place"
+            }
+          },
+          "400": {
+            "description": "Invalid listing or reference",
+            "schema": {
+              "$ref": "#/definitions/PlaceError"
+            }
+          }
+        },
+        "summary": "Create a place for an existing owner",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/api/v1/places/{place_id}": {
+      "get": {
+        "operationId": "get_place_resource",
+        "responses": {
+          "200": {
+            "description": "Listing details",
+            "schema": {
+              "$ref": "#/definitions/Place"
+            }
+          },
+          "404": {
+            "description": "Place not found",
+            "schema": {
+              "$ref": "#/definitions/PlaceError"
+            }
+          }
+        },
+        "summary": "Retrieve a listing by ID",
+        "tags": [
+          "places"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "Place UUID",
+          "in": "path",
+          "name": "place_id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "put": {
+        "operationId": "put_place_resource",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "payload",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PlaceUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated listing",
+            "schema": {
+              "$ref": "#/definitions/Place"
+            }
+          },
+          "400": {
+            "description": "Invalid listing or reference",
+            "schema": {
+              "$ref": "#/definitions/PlaceError"
+            }
+          },
+          "404": {
+            "description": "Place not found",
+            "schema": {
+              "$ref": "#/definitions/PlaceError"
+            }
+          }
+        },
+        "summary": "Update supplied attributes while preserving omitted values",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/api/v1/places/{place_id}/reviews": {
+      "get": {
+        "operationId": "get_place_reviews",
+        "responses": {
+          "200": {
+            "description": "Reviews for the place",
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/Review"
+              },
+              "type": "array"
+            }
+          },
+          "404": {
+            "description": "Place not found",
+            "schema": {
+              "$ref": "#/definitions/PlaceError"
+            }
+          }
+        },
+        "summary": "Return an empty array for a place with no reviews",
+        "tags": [
+          "places"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "Place UUID",
+          "in": "path",
+          "name": "place_id",
+          "required": true,
+          "type": "string"
+        }
+      ]
+    },
+    "/api/v1/reviews/": {
+      "get": {
+        "operationId": "get_review_list",
+        "responses": {
+          "200": {
+            "description": "All reviews",
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/Review"
+              },
+              "type": "array"
+            }
+          }
+        },
+        "summary": "List stored reviews",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "post": {
+        "operationId": "post_review_list",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "payload",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReviewCreate"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Review created",
+            "schema": {
+              "$ref": "#/definitions/Review"
+            }
+          },
+          "400": {
+            "description": "Invalid review or reference",
+            "schema": {
+              "$ref": "#/definitions/ReviewError"
+            }
+          }
+        },
+        "summary": "Add a review for an existing user and place",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{review_id}": {
+      "delete": {
+        "operationId": "delete_review_resource",
+        "responses": {
+          "200": {
+            "description": "Review deleted",
+            "schema": {
+              "$ref": "#/definitions/ReviewDeleted"
+            }
+          },
+          "404": {
+            "description": "Review not found",
+            "schema": {
+              "$ref": "#/definitions/ReviewError"
+            }
+          }
+        },
+        "summary": "Delete a review and detach both reverse links",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "get": {
+        "operationId": "get_review_resource",
+        "responses": {
+          "200": {
+            "description": "Review details",
+            "schema": {
+              "$ref": "#/definitions/Review"
+            }
+          },
+          "404": {
+            "description": "Review not found",
+            "schema": {
+              "$ref": "#/definitions/ReviewError"
+            }
+          }
+        },
+        "summary": "Fetch a single review",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "Review UUID",
+          "in": "path",
+          "name": "review_id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "put": {
+        "operationId": "put_review_resource",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "payload",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ReviewUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review updated",
+            "schema": {
+              "$ref": "#/definitions/Review"
+            }
+          },
+          "400": {
+            "description": "Invalid change",
+            "schema": {
+              "$ref": "#/definitions/ReviewError"
+            }
+          },
+          "404": {
+            "description": "Review not found",
+            "schema": {
+              "$ref": "#/definitions/ReviewError"
+            }
+          }
+        },
+        "summary": "Change the text, rating or both",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/users/": {
+      "get": {
+        "operationId": "get_user_list",
+        "responses": {
+          "200": {
+            "description": "Users",
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/User"
+              },
+              "type": "array"
+            }
+          }
+        },
+        "summary": "List all public profiles, or an empty array",
+        "tags": [
+          "users"
+        ]
+      },
+      "post": {
+        "operationId": "post_user_list",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "payload",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UserRegistration"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "User created",
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          },
+          "400": {
+            "description": "Invalid registration or duplicate email",
+            "schema": {
+              "$ref": "#/definitions/UserError"
+            }
+          }
+        },
+        "summary": "Create a user with a unique email address",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}": {
+      "get": {
+        "operationId": "get_user_resource",
+        "responses": {
+          "200": {
+            "description": "User details",
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "schema": {
+              "$ref": "#/definitions/UserError"
+            }
+          }
+        },
+        "summary": "Return one public user profile",
+        "tags": [
+          "users"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "User UUID",
+          "in": "path",
+          "name": "user_id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "put": {
+        "operationId": "put_user_resource",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "payload",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UserUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated profile",
+            "schema": {
+              "$ref": "#/definitions/User"
+            }
+          },
+          "400": {
+            "description": "Invalid change or duplicate email",
+            "schema": {
+              "$ref": "#/definitions/UserError"
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "schema": {
+              "$ref": "#/definitions/UserError"
+            }
+          }
+        },
+        "summary": "Update one or more public fields and return the saved profile",
+        "tags": [
+          "users"
+        ]
+      }
+    }
+  },
+  "produces": [
+    "application/json"
+  ],
+  "responses": {
+    "MaskError": {
+      "description": "When any error occurs on mask"
+    },
+    "ParseError": {
+      "description": "When a mask can't be parsed"
+    }
+  },
+  "swagger": "2.0",
+  "tags": [
+    {
+      "description": "Register, list and update users",
+      "name": "users"
+    },
+    {
+      "description": "Create, browse and edit places",
+      "name": "places"
+    },
+    {
+      "description": "Create, read, edit and delete reviews",
+      "name": "reviews"
+    },
+    {
+      "description": "Manage amenities",
+      "name": "amenities"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# HBnB · Part 2 · Tasks 0–5
+# HBnB · Part 2 · Tasks 0–6
 
 Flask-RESTX exposes user profiles, amenities, places and reviews through a facade and in-memory repositories.
 Restarting the service clears the data. Use test data only.
@@ -158,7 +158,7 @@ Run `.venv/bin/python -m unittest -v tests.test_amenities_api` for just this tas
 Send a JSON object. A new place requires title (1–100 characters), a
 positive numeric price, latitude from −90 to 90, longitude from −180 to 180
 and an existing owner_id. Both coordinate intervals include their endpoints.
-The description and amenities are optional. For writes, amenities is an array
+The description and amenities are optional. An omitted description returns empty text. For writes, amenities is an array
 of distinct existing amenity IDs. PUT keeps omitted fields, replaces supplied
 amenities and clears links for an empty array. The owner cannot be changed.
 Every place response contains id, title, description, price, latitude,
@@ -221,3 +221,24 @@ curl -i "$api/places/$place/reviews"
 
 Run `.venv/bin/python -m unittest -v tests.test_reviews_api` for this task
 and `.venv/bin/python -m unittest discover -v` for the complete suite.
+
+## Task 6 — Testing and validation
+
+Use Python 3.10+, the dependencies in requirements.txt and the cURL executable.
+From part2, run the following commands to review the suite and repeat the audit.
+
+```bash
+.venv/bin/python -m unittest discover -v
+.venv/bin/python validate_api.py
+```
+
+The second command repeats unittest and sends cURL requests to an isolated
+server. It writes [the report](TEST_REPORT.md) and the [Swagger export](swagger.json).
+Both files are regenerated on each run. The exit status is nonzero on failure.
+The runner never contacts production or changes an already running app.
+
+For manual QA start `.venv/bin/python run.py`. Open /api/v1/ in the sandbox
+port preview for port 5000. Use the request examples above. Try a duplicate
+email (400), a missing resource (404) and DELETE on an amenity (405).
+Check that PUT preserves omitted fields, rating accepts only integers 1–5
+and a failed place edit leaves the original record unchanged. Use only test data.

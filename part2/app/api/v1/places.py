@@ -12,7 +12,7 @@ def listing_fields(required):
     """Document common scalar fields for create, update and response."""
     return {
         "title": fields.String(required=required, min_length=1, max_length=100),
-        "description": fields.String(),
+        "description": fields.String(description="Optional. Defaults to empty text."),
         "price": fields.Float(required=required, description="Positive price"),
         "latitude": fields.Float(required=required, min=-90, max=90),
         "longitude": fields.Float(required=required, min=-180, max=180),
@@ -47,7 +47,7 @@ def serialize(place):
     """Expose public owner details and linked amenities and reviews."""
     owner = place.owner
     return {
-        "id": place.id, "title": place.title, "description": place.description,
+        "id": place.id, "title": place.title, "description": place.description or "",
         "price": place.price, "latitude": place.latitude,
         "longitude": place.longitude, "owner_id": place.owner_id,
         "owner": {"id": owner.id, "first_name": owner.first_name,
