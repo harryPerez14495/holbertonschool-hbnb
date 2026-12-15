@@ -1,5 +1,6 @@
 """Exercise the HTTP contract for Task 2 using isolated Flask apps."""
 import unittest
+from tests.session import sign_in
 
 from bcrypt import checkpw
 
@@ -19,6 +20,7 @@ class UserApiTests(unittest.TestCase):
         response = self.client.post(URL, json=dict(DATA, **extra))
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(set(response.json), set(DATA) | {"id"})
+        sign_in(self.client, response.json["id"])
         return response.json
 
     def test_empty(self):
@@ -45,11 +47,11 @@ class UserApiTests(unittest.TestCase):
         self.assertEqual(response.json["last_name"], DATA["last_name"])
         self.assertEqual(self.client.get(url).json, response.json)
 
-    def test_change_email(self):
+    def test_reject_email_change(self):
         url = URL + self.register()["id"]
         result = self.client.put(url, json={"email": "OTHER@example.org"})
-        self.assertEqual(result.json["email"], "other@example.org")
-        self.register()
+        self.assertEqual(result.status_code, 400)
+        self.assertEqual(self.client.get(url).json["email"], DATA["email"])
 
     def test_duplicate(self):
         self.register()
@@ -103,6 +105,7 @@ class UserApiTests(unittest.TestCase):
             self.assertEqual(self.client.get(url).json, user)
 
     def test_missing(self):
+        self.register()
         url = URL + "missing"
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.put(url, json=DATA).status_code, 404)

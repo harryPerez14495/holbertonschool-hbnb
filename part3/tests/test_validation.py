@@ -1,5 +1,6 @@
 """Regression tests for cross-resource validation and API documentation."""
 import unittest
+from tests.session import sign_in
 from jsonschema import Draft4Validator
 
 from app import create_app
@@ -10,6 +11,7 @@ class ValidationTests(unittest.TestCase):
         self.client = create_app("testing").test_client()
         self.user = self.client.post("/api/v1/users/", json=dict(
             password="test-only", first_name="Luis", last_name="Ríos", email="luis@example.org")).json
+        sign_in(self.client, self.user["id"])
         self.fields = dict(title="Casa", price=10, latitude=0, longitude=0,
                            owner_id=self.user["id"])
         self.url = "/api/v1/places/"

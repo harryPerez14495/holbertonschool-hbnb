@@ -1,5 +1,6 @@
 """Integration tests for places, users and amenities in an isolated app."""
 import unittest
+from tests.session import sign_in
 from uuid import UUID
 
 from app import create_app
@@ -17,6 +18,7 @@ class PlaceApiTests(unittest.TestCase):
         self.owner = self.client.post(USERS, json={
             "password": "test-only", "first_name": "Ana", "last_name": "Díaz", "email": "ana@example.org"
         }).json
+        sign_in(self.client, self.owner["id"])
         self.wifi = self.feature("Wi-Fi")
         self.pool = self.feature("Pool")
         self.data = dict(title="Casa", description="Ponce", price=85.5,
@@ -66,7 +68,7 @@ class PlaceApiTests(unittest.TestCase):
         self.assertEqual(result.json["reviews"], [])
 
     def test_missing_required(self):
-        for key in ("owner_id", "latitude", "longitude", "title", "price"):
+        for key in ("latitude", "longitude", "title", "price"):
             data = self.data.copy()
             del data[key]
             self.assertEqual(self.client.post(URL, json=data).status_code, 400)
@@ -152,16 +154,16 @@ class PlaceApiTests(unittest.TestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.put(url, json={"price": 2}).status_code, 404)
 
-    def test_no_delete(self):
+    def test_owner_delete(self):
         item = self.create()
         url = URL + item["id"]
-        self.assertEqual(self.client.delete(url).status_code, 405)
-        self.assertEqual(self.client.get(url).json, item)
+        self.assertEqual(self.client.delete(url).status_code, 200)
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_swagger(self):
         spec = self.client.get("/swagger.json").json
         self.assertTrue({"get", "post"}.issubset(spec["paths"][URL]))
         detail = spec["paths"][URL + "{place_id}"]
         self.assertTrue({"get", "put"}.issubset(detail))
-        self.assertNotIn("delete", detail)
+        self.assertIn("delete", detail)
         self.assertIn("reviews", spec["definitions"]["Place"]["properties"])

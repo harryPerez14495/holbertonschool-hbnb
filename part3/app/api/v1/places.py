@@ -3,6 +3,7 @@ from flask import request
 from flask_restx import Namespace, Resource, fields
 
 from app.services import facade
+from .access import authenticated, signed_payload
 from .reviews import review_model, serialize_review
 
 api = Namespace("places", description="Create, browse and edit places")
@@ -23,7 +24,9 @@ def listing_fields(required):
 
 def input_fields(required):
     """Accept amenity IDs in writes and resolve their details on reads."""
-    return dict(listing_fields(required), amenities=fields.List(
+    editable = listing_fields(required)
+    del editable["owner_id"]
+    return dict(editable, amenities=fields.List(
         fields.String, description="Distinct amenity IDs. [] clears all links."))
 
 
@@ -69,10 +72,11 @@ class PlaceList(Resource):
     @api.expect(create_model, validate=False)
     @api.response(201, "Place created", output)
     @api.response(400, "Invalid listing or reference", error)
+    @authenticated(api)
     def post(self):
         """Create a place for an existing owner."""
         try:
-            place = facade.create_place(request.get_json(silent=True))
+            place = facade.create_place(signed_payload("owner_id"))
         except ValueError as exc:
             return {"error": str(exc)}, 400
         return serialize(place), 201
@@ -95,6 +99,7 @@ class PlaceResource(Resource):
     @api.expect(update_model, validate=False)
     @api.response(200, "Updated listing", output)
     @api.response(400, "Invalid listing or reference", error)
+    @authenticated(api, "place")
     def put(self, place_id):
         """Update supplied attributes while preserving omitted values."""
         try:
@@ -104,6 +109,14 @@ class PlaceResource(Resource):
         if place is None:
             return {"error": "Place not found"}, 404
         return serialize(place), 200
+
+    @api.response(200, "Listing and associated reviews deleted")
+    @authenticated(api, "place")
+    def delete(self, place_id):
+        """Remove this listing and detach its relationships."""
+        if not facade.delete_place(place_id):
+            return {"error": "Place not found"}, 404
+        return {"message": "Place deleted successfully"}, 200
 
 
 @api.route("/<string:place_id>/reviews", strict_slashes=False)

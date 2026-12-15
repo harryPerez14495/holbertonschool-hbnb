@@ -147,7 +147,26 @@ class HBnBFacade:
         self.place_repo.add(place)
         return place
 
+    def delete_place(self, place_id):
+        """Remove a listing, its reviews and links to shared amenities."""
+        with self._reviews_lock:
+            place = self.get_place(place_id)
+            if place is None:
+                return False
+            for review in place.reviews:
+                self.delete_review(review.id)
+            for amenity in place.amenities:
+                place.remove_amenity(amenity)
+            place.owner._places.pop(place_id, None)
+            self.place_repo.delete(place_id)
+            return True
+
     def update_place(self, place_id, place_data):
+        """Serialize listing changes with review creation and deletion."""
+        with self._reviews_lock:
+            return self._update_place(place_id, place_data)
+
+    def _update_place(self, place_id, place_data):
         """Apply validated fields and optionally replace the amenity list."""
         place = self.get_place(place_id)
         if place is None:
@@ -183,10 +202,14 @@ class HBnBFacade:
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Invalid {key}")
         user = self.get_user(review_data["user_id"])
-        place = self.get_place(review_data["place_id"])
-        if user is None or place is None:
-            raise ValueError("Invalid user or place")
         with self._reviews_lock:
+            place = self.get_place(review_data["place_id"])
+            if user is None or place is None:
+                raise ValueError("Invalid user or place")
+            if place.owner_id == user.id:
+                raise ValueError("You cannot review your own place")
+            if any(item.user_id == user.id for item in place.reviews):
+                raise ValueError("You have already reviewed this place")
             review = Review(text=review_data["text"], rating=review_data["rating"],
                             place=place, user=user)
             try:

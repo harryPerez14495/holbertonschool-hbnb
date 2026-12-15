@@ -1,5 +1,6 @@
 """Test bcrypt storage, validation and public response boundaries."""
 import unittest
+from tests.session import sign_in
 
 from bcrypt import checkpw
 
@@ -80,6 +81,7 @@ class PasswordTests(unittest.TestCase):
 
     def test_public_responses(self):
         user = self.register()
+        sign_in(self.client, user.id)
         place = self.client.post("/api/v1/places/", json=dict(
             title="Casa", price=100, owner_id=user.id, latitude=18, longitude=-66))
         self.assertEqual(place.status_code, 201)

@@ -1,5 +1,6 @@
 """Check the review lifecycle through HTTP and verify stored links."""
 import unittest
+from tests.session import sign_in
 from uuid import UUID
 
 from app import create_app
@@ -29,10 +30,15 @@ class ReviewApiTests(unittest.TestCase):
     def home(self, title):
         data = dict(title=title, owner_id=self.owner, price=95,
                     latitude=18, longitude=-66)
-        return self.client.post(PLACES, json=data).json["id"]
+        sign_in(self.client, self.owner)
+        result = self.client.post(PLACES, json=data)
+        sign_in(self.client, self.author)
+        return result.json["id"]
 
     def create(self, **changes):
+        sign_in(self.client, changes.get("user_id", self.author))
         result = self.client.post(REV, json=dict(self.data, **changes))
+        sign_in(self.client, self.author)
         self.assertEqual(result.status_code, 201, result.data)
         return result.json
 
@@ -67,11 +73,11 @@ class ReviewApiTests(unittest.TestCase):
         self.assertEqual(self.client.get(PLACES).json[0]["reviews"], [item])
 
     def test_rating_limits(self):
-        item = self.create(rating=1)
-        self.assertEqual(item["rating"], 1)
         for value in (0, 6, 2.5, "4", False, None):
             data = dict(self.data, rating=value)
             self.assertEqual(self.client.post(REV, json=data).status_code, 400)
+        item = self.create(rating=1)
+        self.assertEqual(item["rating"], 1)
         self.assertEqual(self.client.get(REV).json, [item])
 
     def test_invalid_text(self):
@@ -91,7 +97,7 @@ class ReviewApiTests(unittest.TestCase):
         self.assertEqual(self.service.get_all_reviews(), [])
 
     def test_required_fields(self):
-        for key in self.data:
+        for key in ("text", "rating", "place_id"):
             data = self.data.copy()
             del data[key]
             self.assertEqual(self.client.post(REV, json=data).status_code, 400)

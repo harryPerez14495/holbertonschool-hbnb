@@ -3,6 +3,7 @@ from flask import request
 from flask_restx import Namespace, Resource, fields
 
 from app.services import facade
+from .access import authenticated
 
 api = Namespace("users", description="Register, list and update users")
 profile = {
@@ -18,7 +19,6 @@ registration = api.model("UserRegistration", dict(
 changes = api.model("UserUpdate", {
     "first_name": fields.String(min_length=1, max_length=50),
     "last_name": fields.String(min_length=1, max_length=50),
-    "email": fields.String(max_length=254),
 })
 error_model = api.model("UserError", {"error": fields.String(required=True)})
 
@@ -34,7 +34,7 @@ def payload(create=False):
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not data:
         raise ValueError("Expected a non-empty JSON object")
-    allowed = set(profile)
+    allowed = set(profile) if create else {"first_name", "last_name"}
     if create:
         allowed.add("password")
         if not allowed.issubset(data):
@@ -83,7 +83,8 @@ class UserResource(Resource):
 
     @api.expect(changes, validate=False)
     @api.response(200, "Updated profile", user_model)
-    @api.response(400, "Invalid change or duplicate email", error_model)
+    @api.response(400, "Only first_name and last_name may change", error_model)
+    @authenticated(api, "user")
     def put(self, user_id):
         """Update one or more public fields and return the saved profile."""
         try:

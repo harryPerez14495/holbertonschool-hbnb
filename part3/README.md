@@ -1,4 +1,4 @@
-# HBnB · Part 3 · Tasks 0–2
+# HBnB · Part 3 · Tasks 0–3
 
 The application factory in `app/__init__.py` loads configuration before
 initializing the facade and registering Flask-RESTX namespaces. Each app has
@@ -114,7 +114,30 @@ body and 401 for invalid credentials. The signed token expires after 15
 minutes. Its subject is the user ID and is_admin comes from the stored user.
 GET /api/v1/auth/protected returns 401 without a valid access token or 200
 with user_id, is_admin and a greeting. In Swagger use Authorize and enter
-Bearer followed by a space and the token. Existing resource routes are
-unchanged. Role restrictions are a later task.
+Bearer followed by a space and the token.
+Role restrictions are a later task.
 
 Run `.venv/bin/python -m unittest -v tests.test_auth` from part3.
+
+## Task 3 — Authenticated resource access
+
+Send the login token in the `Authorization: Bearer <token>` header.
+Registration, login and resource GET routes remain public.
+
+| Route under /api/v1 | Allowed writes |
+| --- | --- |
+| places/ | POST as the signed-in owner |
+| places/{id} | PUT or DELETE by the owner |
+| reviews/ | POST once per guest per place, never for one's own place |
+| reviews/{id} | PUT or DELETE by the author |
+| users/{id} | PUT your own first_name or last_name only |
+| amenities/ and amenities/{id} | POST and PUT require login |
+
+Omit owner_id and user_id when creating places and reviews. The access token
+supplies the identity. Conflicting IDs, duplicate reviews and invalid fields
+return 400. Missing or invalid credentials return 401. A different owner's
+resource returns 403 for restricted writes. Missing resources return 404.
+Deleting a place removes its reviews and preserves shared amenities.
+
+Run `python -m unittest tests.test_access -v` and then
+`python -m unittest discover -s tests` from part3 with the virtual environment active.

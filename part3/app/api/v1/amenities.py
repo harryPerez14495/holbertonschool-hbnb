@@ -3,6 +3,7 @@ from flask import request
 from flask_restx import Namespace, Resource, fields
 
 from app.services import facade
+from .access import authenticated
 
 api = Namespace("amenities", description="Manage amenities")
 amenity_model = api.model("AmenityInput", {
@@ -32,6 +33,7 @@ class AmenityList(Resource):
     @api.expect(amenity_model, validate=False)
     @api.response(201, "Amenity created", output)
     @api.response(400, "Invalid amenity", error)
+    @authenticated(api)
     def post(self):
         """Create an amenity from its name."""
         try:
@@ -58,6 +60,7 @@ class AmenityResource(Resource):
     @api.expect(amenity_model, validate=False)
     @api.response(200, "Amenity updated", output)
     @api.response(400, "Invalid amenity", error)
+    @authenticated(api)
     def put(self, amenity_id):
         """Rename an amenity while preserving its identity and links."""
         try:

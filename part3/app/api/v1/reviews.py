@@ -3,12 +3,12 @@ from flask import request
 from flask_restx import Namespace, Resource, fields
 
 from app.services import facade
+from .access import authenticated, signed_payload
 
 api = Namespace("reviews", description="Create, read, edit and delete reviews")
 new_review = api.model("ReviewCreate", {
     "text": fields.String(required=True, min_length=1),
     "rating": fields.Integer(required=True, min=1, max=5),
-    "user_id": fields.String(required=True, description="Existing author UUID"),
     "place_id": fields.String(required=True, description="Existing place UUID"),
 })
 changes = api.model("ReviewUpdate", {
@@ -17,6 +17,7 @@ changes = api.model("ReviewUpdate", {
 })
 review_model = api.inherit("Review", new_review, {
     "id": fields.String(required=True),
+    "user_id": fields.String(required=True),
 })
 error = api.model("ReviewError", {"error": fields.String(required=True)})
 deleted = api.model("ReviewDeleted", {"message": fields.String(required=True)})
@@ -42,10 +43,11 @@ class ReviewList(Resource):
     @api.expect(new_review, validate=False)
     @api.response(201, "Review created", review_model)
     @api.response(400, "Invalid review or reference", error)
+    @authenticated(api)
     def post(self):
         """Add a review for an existing user and place."""
         try:
-            review = facade.create_review(request.get_json(silent=True))
+            review = facade.create_review(signed_payload("user_id"))
         except ValueError as exc:
             return {"error": str(exc)}, 400
         return serialize_review(review), 201
@@ -68,6 +70,7 @@ class ReviewResource(Resource):
     @api.expect(changes, validate=False)
     @api.response(200, "Review updated", review_model)
     @api.response(400, "Invalid change", error)
+    @authenticated(api, "review")
     def put(self, review_id):
         """Change the text, rating or both."""
         try:
@@ -79,6 +82,7 @@ class ReviewResource(Resource):
         return serialize_review(review), 200
 
     @api.response(200, "Review deleted", deleted)
+    @authenticated(api, "review")
     def delete(self, review_id):
         """Delete a review and detach both reverse links."""
         if not facade.delete_review(review_id):
