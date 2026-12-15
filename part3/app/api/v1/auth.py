@@ -61,7 +61,8 @@ class ProtectedResource(Resource):
         """Return only public identity information from the verified token."""
         user_id = get_jwt_identity()
         role = get_jwt().get("is_admin")
-        if not isinstance(role, bool) or facade.get_user(user_id) is None:
+        account = facade.get_user(user_id) if isinstance(user_id, str) else None
+        if not isinstance(role, bool) or account is None:
             return {"error": "Unknown user"}, 401
         return {"message": f"Hello, user {user_id}", "user_id": user_id,
-                "is_admin": role}, 200
+                "is_admin": role and account.is_admin}, 200

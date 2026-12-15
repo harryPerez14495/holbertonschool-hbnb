@@ -1,6 +1,6 @@
 """Check the review lifecycle through HTTP and verify stored links."""
 import unittest
-from tests.session import sign_in
+from tests.session import sign_in, admin_client
 from uuid import UUID
 
 from app import create_app
@@ -14,6 +14,7 @@ class ReviewApiTests(unittest.TestCase):
     def setUp(self):
         app = create_app("testing")
         self.client = app.test_client()
+        self.admin = admin_client(self.client.application)
         self.service = app.extensions["hbnb_facade"]
         self.owner = self.user("Ana")
         self.author = self.user("Luis")
@@ -25,7 +26,7 @@ class ReviewApiTests(unittest.TestCase):
     def user(self, name):
         data = dict(password="test-only", first_name=name, last_name="Ríos",
                     email=name.lower().replace("í", "i") + "@example.org")
-        return self.client.post(USERS, json=data).json["id"]
+        return self.admin.post(USERS, json=data).json["id"]
 
     def home(self, title):
         data = dict(title=title, owner_id=self.owner, price=95,

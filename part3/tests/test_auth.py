@@ -5,6 +5,7 @@ from datetime import timedelta
 from flask_jwt_extended import create_access_token, create_refresh_token, decode_token
 
 from app import create_app
+from tests.session import admin_client
 
 
 class AuthTests(unittest.TestCase):
@@ -15,7 +16,7 @@ class AuthTests(unittest.TestCase):
         self.app = create_app("testing")
         self.client = self.app.test_client()
         self.data = dict(email="ana@example.org", password="fixture-password")
-        result = self.client.post("/api/v1/users/", json=dict(
+        result = admin_client(self.client.application).post("/api/v1/users/", json=dict(
             self.data, first_name="Ana", last_name="Diaz"))
         self.assertEqual(result.status_code, 201)
         self.uid = result.json["id"]

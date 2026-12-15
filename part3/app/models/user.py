@@ -68,6 +68,14 @@ class User(BaseModel):
         """Expose the hash for internal use only."""
         return self._password_hash
 
+    def update_credentials(self, data):
+        """Validate credentials and profile before storing either change."""
+        fields = data.copy()
+        hashed = self._updated_hash(fields.pop("password"))
+        super().update(fields)
+        self._password_hash = hashed
+        self.save()
+
     def hash_password(self, password):
         """Replace the credential only after successful validation."""
         self._password_hash = self._updated_hash(password)

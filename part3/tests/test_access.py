@@ -3,6 +3,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 from app import create_app
+from tests.session import admin_client
 
 USERS = "/api/v1/users/"
 PLACES = "/api/v1/places/"
@@ -15,9 +16,10 @@ class AccessTests(unittest.TestCase):
         self.app = create_app("testing")
         self.service = self.app.extensions["hbnb_facade"]
         self.public = self.app.test_client()
+        self.admin = admin_client(self.app)
         self.owner, self.host = self.account("Ana")
         self.author, self.guest = self.account("Luis")
-        self.feature = self.host.post(AMENITIES, json={"name": "Wifi"}).json["id"]
+        self.feature = self.admin.post(AMENITIES, json={"name": "Wifi"}).json["id"]
         self.listing = dict(title="Villa", price=80, latitude=18, longitude=-66,
                             amenities=[self.feature])
         result = self.host.post(PLACES, json=self.listing)
@@ -29,7 +31,7 @@ class AccessTests(unittest.TestCase):
     def account(self, name):
         credentials = dict(email=name.lower() + "@example.org", password="fixture")
         profile = dict(credentials, first_name=name, last_name="Diaz")
-        user = self.public.post(USERS, json=profile)
+        user = self.admin.post(USERS, json=profile)
         self.assertEqual(user.status_code, 201)
         response = self.public.post("/api/v1/auth/login", json=credentials)
         self.assertEqual(response.status_code, 200)
@@ -141,7 +143,7 @@ class AccessTests(unittest.TestCase):
 
     def test_swagger_permissions(self):
         spec = self.public.get("/swagger.json").json
-        for url, methods in ((PLACES, ["post"]), (REVIEWS, ["post"]),
+        for url, methods in ((USERS, ["post"]), (PLACES, ["post"]), (REVIEWS, ["post"]),
                              (USERS + "{user_id}", ["put"]),
                              (PLACES + "{place_id}", ["put", "delete"]),
                              (REVIEWS + "{review_id}", ["put", "delete"]),
@@ -151,6 +153,6 @@ class AccessTests(unittest.TestCase):
             for method in methods:
                 self.assertEqual(path[method]["security"], [{"Bearer": []}])
                 self.assertIn("401", path[method]["responses"])
-        for model, key in (("UserUpdate", "email"), ("PlaceCreate", "owner_id"),
+        for model, key in (("PlaceCreate", "owner_id"),
                            ("ReviewCreate", "user_id")):
             self.assertNotIn(key, spec["definitions"][model]["properties"])

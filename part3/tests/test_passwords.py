@@ -1,6 +1,6 @@
 """Test bcrypt storage, validation and public response boundaries."""
 import unittest
-from tests.session import sign_in
+from tests.session import sign_in, admin_client
 
 from bcrypt import checkpw
 
@@ -16,28 +16,29 @@ class PasswordTests(unittest.TestCase):
     def setUp(self):
         self.app = create_app("testing")
         self.client = self.app.test_client()
+        self.admin = admin_client(self.client.application)
         self.service = self.app.extensions["hbnb_facade"]
         ctx = self.app.app_context()
         ctx.push()
         self.addCleanup(ctx.pop)
 
     def register(self, password=SAMPLE):
-        response = self.client.post(URL, json=dict(PROFILE, password=password))
+        response = self.admin.post(URL, json=dict(PROFILE, password=password))
         self.assertEqual(response.status_code, 201, response.data)
         return self.service.get_user(response.json["id"])
 
     def test_registration_requires_password(self):
-        self.assertEqual(self.client.post(URL, json=PROFILE).status_code, 400)
+        self.assertEqual(self.admin.post(URL, json=PROFILE).status_code, 400)
         with self.assertRaises(ValueError):
             self.service.create_user(PROFILE)
-        self.assertEqual(self.service.get_all_users(), [])
+        self.assertEqual([u for u in self.service.get_all_users() if not u.is_admin], [])
 
     def test_invalid_passwords(self):
         for value in (None, False, 12, [], {}, "", "  ", "x" * 73, "é" * 37):
             with self.subTest(kind=type(value).__name__):
-                res = self.client.post(URL, json=dict(PROFILE, password=value))
+                res = self.admin.post(URL, json=dict(PROFILE, password=value))
                 self.assertEqual(res.status_code, 400)
-        self.assertEqual(self.service.get_all_users(), [])
+        self.assertEqual([u for u in self.service.get_all_users() if not u.is_admin], [])
 
     def test_byte_boundary(self):
         user = self.register("é" * 36)
@@ -95,7 +96,7 @@ class PasswordTests(unittest.TestCase):
 
     def test_duplicate_no_leak(self):
         user = self.register()
-        res = self.client.post(URL, json=dict(PROFILE, password=SAMPLE))
+        res = self.admin.post(URL, json=dict(PROFILE, password=SAMPLE))
         self.assertEqual(res.status_code, 400)
         self.assertNotIn(SAMPLE.strip(), str(res.json))
         self.assertNotIn(user.password, str(res.json))
@@ -103,7 +104,7 @@ class PasswordTests(unittest.TestCase):
     def test_swagger_fields(self):
         models = self.client.get("/swagger.json").json["definitions"]
         self.assertIn("password", models["UserRegistration"]["required"])
-        for model in ("User", "UserUpdate", "PlaceOwner"):
+        for model in ("User", "PlaceOwner"):
             self.assertNotIn("password", models[model]["properties"])
 
     def test_normal_cost_isolated_from_test_app(self):

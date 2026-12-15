@@ -1,6 +1,6 @@
 """Integration tests for places, users and amenities in an isolated app."""
 import unittest
-from tests.session import sign_in
+from tests.session import sign_in, admin_client
 from uuid import UUID
 
 from app import create_app
@@ -14,8 +14,9 @@ class PlaceApiTests(unittest.TestCase):
     def setUp(self):
         app = create_app("testing")
         self.client = app.test_client()
+        self.admin = admin_client(self.client.application)
         self.service = app.extensions["hbnb_facade"]
-        self.owner = self.client.post(USERS, json={
+        self.owner = self.admin.post(USERS, json={
             "password": "test-only", "first_name": "Ana", "last_name": "Díaz", "email": "ana@example.org"
         }).json
         sign_in(self.client, self.owner["id"])
@@ -26,7 +27,7 @@ class PlaceApiTests(unittest.TestCase):
                          owner_id=self.owner["id"], amenities=[self.wifi["id"]])
 
     def feature(self, name):
-        return self.client.post(AMENITIES, json={"name": name}).json
+        return self.admin.post(AMENITIES, json={"name": name}).json
 
     def create(self, **changes):
         result = self.client.post(URL, json=dict(self.data, **changes))
@@ -60,7 +61,7 @@ class PlaceApiTests(unittest.TestCase):
     def test_get_related_data(self):
         item = self.create()
         self.client.put(USERS + self.owner["id"], json={"first_name": "Eva"})
-        self.client.put(AMENITIES + self.wifi["id"], json={"name": "Fiber"})
+        self.admin.put(AMENITIES + self.wifi["id"], json={"name": "Fiber"})
         result = self.client.get(URL + item["id"])
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json["owner"]["first_name"], "Eva")
@@ -142,7 +143,7 @@ class PlaceApiTests(unittest.TestCase):
 
     def test_owner_protection(self):
         item = self.create()
-        other = self.client.post(USERS, json=dict(
+        other = self.admin.post(USERS, json=dict(
             password="test-only", first_name="Luis", last_name="Cruz", email="luis@example.org")).json
         url = URL + item["id"]
         result = self.client.put(url, json={"owner_id": other["id"]})

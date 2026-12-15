@@ -1,6 +1,6 @@
 """Exercise the HTTP contract for Task 2 using isolated Flask apps."""
 import unittest
-from tests.session import sign_in
+from tests.session import sign_in, admin_client
 
 from bcrypt import checkpw
 
@@ -14,16 +14,19 @@ class UserApiTests(unittest.TestCase):
     def setUp(self):
         self.app = create_app("testing")
         self.client = self.app.test_client()
+        self.admin = admin_client(self.app)
+        self.initial = self.client.get(URL).json
 
     def register(self, **extra):
         extra.setdefault("password", "example-test-only")
-        response = self.client.post(URL, json=dict(DATA, **extra))
+        response = self.admin.post(URL, json=dict(DATA, **extra))
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(set(response.json), set(DATA) | {"id"})
         sign_in(self.client, response.json["id"])
         return response.json
 
     def test_empty(self):
+        self.client = create_app("testing").test_client()
         response = self.client.get(URL)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json, [])
@@ -37,7 +40,7 @@ class UserApiTests(unittest.TestCase):
     def test_list(self):
         a = self.register()
         b = self.register(email="b@example.org")
-        self.assertCountEqual(self.client.get(URL).json, [a, b])
+        self.assertCountEqual(self.client.get(URL).json, self.initial + [a, b])
 
     def test_update(self):
         url = URL + self.register()["id"]
@@ -55,10 +58,10 @@ class UserApiTests(unittest.TestCase):
 
     def test_duplicate(self):
         self.register()
-        result = self.client.post(URL, json=dict(
+        result = self.admin.post(URL, json=dict(
             DATA, email=" ANA@EXAMPLE.ORG ", password="test-only"))
         self.assertEqual(result.status_code, 400)
-        self.assertEqual(len(self.client.get(URL).json), 1)
+        self.assertEqual(len(self.client.get(URL).json), 2)
 
     def test_conflict(self):
         first = self.register()
@@ -88,11 +91,11 @@ class UserApiTests(unittest.TestCase):
             with self.subTest(data=data):
                 if isinstance(data, dict) and data:
                     data.setdefault("password", "test-only")
-                self.assertEqual(self.client.post(URL, json=data).status_code, 400)
-        self.assertEqual(self.client.get(URL).json, [])
+                self.assertEqual(self.admin.post(URL, json=data).status_code, 400)
+        self.assertEqual(self.client.get(URL).json, self.initial)
 
     def test_malformed_json(self):
-        result = self.client.post(URL, data="{", content_type="application/json")
+        result = self.admin.post(URL, data="{", content_type="application/json")
         self.assertEqual(result.status_code, 400)
         self.assertIn("error", result.json)
 

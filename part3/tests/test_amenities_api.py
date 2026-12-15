@@ -1,9 +1,9 @@
 """Test the HTTP contract and preservation of place relationships."""
 import unittest
-from tests.session import sign_in
 from uuid import UUID
 
 from app import create_app
+from tests.session import admin_client
 from app.models import Place, User
 
 URL = "/api/v1/amenities/"
@@ -12,12 +12,8 @@ URL = "/api/v1/amenities/"
 class AmenityTests(unittest.TestCase):
     def setUp(self):
         app = create_app("testing")
-        self.client = app.test_client()
+        self.client = admin_client(app)
         self.service = app.extensions["hbnb_facade"]
-        user = self.client.post("/api/v1/users/", json=dict(
-            first_name="Ana", last_name="Diaz", email="ana@example.org",
-            password="test-only")).json
-        sign_in(self.client, user["id"])
 
     def create(self, name="Wi-Fi"):
         response = self.client.post(URL, json={"name": name})

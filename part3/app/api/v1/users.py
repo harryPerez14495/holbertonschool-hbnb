@@ -1,5 +1,5 @@
 """Expose the public HBnB user profile through Flask-RESTX."""
-from flask import request
+from flask import g, request
 from flask_restx import Namespace, Resource, fields
 
 from app.services import facade
@@ -17,6 +17,8 @@ registration = api.model("UserRegistration", dict(
         required=True, description="Required at signup. Up to 72 UTF-8 bytes.",
         min_length=1, max_length=72)))
 changes = api.model("UserUpdate", {
+    "email": fields.String(description="Administrators only"),
+    "password": fields.String(format="password", description="Administrators only"),
     "first_name": fields.String(min_length=1, max_length=50),
     "last_name": fields.String(min_length=1, max_length=50),
 })
@@ -39,6 +41,8 @@ def payload(create=False):
         allowed.add("password")
         if not allowed.issubset(data):
             raise ValueError("first_name, last_name, email and password are required")
+    elif g.is_admin:
+        allowed.update({"email", "password"})
     if set(data) - allowed:
         raise ValueError("Unsupported field")
     if any(not isinstance(v, str) or not v.strip() for v in data.values()):
@@ -58,6 +62,7 @@ class UserList(Resource):
     @api.expect(registration, validate=False)
     @api.response(201, "User created", user_model)
     @api.response(400, "Invalid registration or duplicate email", error_model)
+    @authenticated(api, admin_only=True)
     def post(self):
         """Create a user with a unique email address."""
         try:
@@ -83,10 +88,10 @@ class UserResource(Resource):
 
     @api.expect(changes, validate=False)
     @api.response(200, "Updated profile", user_model)
-    @api.response(400, "Only first_name and last_name may change", error_model)
+    @api.response(400, "Invalid profile or duplicate email", error_model)
     @authenticated(api, "user")
     def put(self, user_id):
-        """Update one or more public fields and return the saved profile."""
+        """Edit your name. Admins may edit any name, email or password."""
         try:
             user = facade.update_user(user_id, payload())
         except ValueError as exc:

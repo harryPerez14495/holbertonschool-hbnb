@@ -1,4 +1,4 @@
-# HBnB · Part 3 · Tasks 0–3
+# HBnB · Part 3 · Tasks 0–4
 
 The application factory in `app/__init__.py` loads configuration before
 initializing the facade and registering Flask-RESTX namespaces. Each app has
@@ -14,7 +14,7 @@ cd part3
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m unittest discover -v
-.venv/bin/python run.py
+.venv/bin/python run.py --admin
 ```
 
 In the Holberton sandbox the installer builds a dedicated part3/.venv
@@ -23,7 +23,7 @@ using the system pip with a local target. From part3 run
 ```bash
 .venv/bin/python -m unittest -v tests.test_passwords
 .venv/bin/python -m unittest discover -v
-HBNB_CONFIG=development .venv/bin/python run.py
+HBNB_CONFIG=development .venv/bin/python run.py --admin
 ```
 
 In another terminal check the API with `curl -i http://127.0.0.1:5000/swagger.json`.
@@ -67,17 +67,21 @@ Send a nonblank string of at most 72 UTF-8 bytes. Longer inputs return
 400 rather than being truncated. Whitespace in a valid password is preserved.
 The model stores a salted bcrypt hash. verify_password checks a candidate
 and hash_password replaces the stored hash. The API returns only id,
-first_name, last_name and email. The hash is never serialized. PUT cannot
-change the password or administrator status.
+first_name, last_name and email. The hash is never serialized. Only administrators may change passwords. Roles cannot be assigned via HTTP.
 
 Development and production use cost 12. Only the isolated testing profile
 uses cost 4 to speed up synthetic fixtures. Never use it for real accounts.
 No data migration is needed for these empty, in-memory repositories.
 
-With the server running on localhost, try the following synthetic example:
+Start the local server with --admin and enter a temporary email and password.
+Log in via POST /api/v1/auth/login in Swagger. In a second terminal, use the
+resulting access token for this synthetic example:
 
 ```bash
-curl -i -H 'Content-Type: application/json' -d '{"first_name":"Ana","last_name":"Diaz","email":"ana@example.org","password":"local-test-only"}' http://127.0.0.1:5000/api/v1/users/
+read -rs -p "Admin access token: " admin_token
+echo
+curl -i -H "Authorization: Bearer $admin_token" -H 'Content-Type: application/json' -d '{"first_name":"Ana","last_name":"Diaz","email":"ana@example.org","password":"local-test-only"}' http://127.0.0.1:5000/api/v1/users/
+unset admin_token
 curl -i http://127.0.0.1:5000/api/v1/users/
 ```
 
@@ -92,7 +96,7 @@ the application. For a local session you can run the following in part3.
 
 ```bash
 export JWT_SECRET_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))')"
-.venv/bin/python run.py
+.venv/bin/python run.py --admin
 ```
 
 Without that variable each app generates a temporary key. Restarting clears
@@ -115,14 +119,14 @@ minutes. Its subject is the user ID and is_admin comes from the stored user.
 GET /api/v1/auth/protected returns 401 without a valid access token or 200
 with user_id, is_admin and a greeting. In Swagger use Authorize and enter
 Bearer followed by a space and the token.
-Role restrictions are a later task.
+Task 4 enforces role restrictions.
 
 Run `.venv/bin/python -m unittest -v tests.test_auth` from part3.
 
 ## Task 3 — Authenticated resource access
 
 Send the login token in the `Authorization: Bearer <token>` header.
-Registration, login and resource GET routes remain public.
+Login and resource GET routes remain public. Task 4 restricts registration.
 
 | Route under /api/v1 | Allowed writes |
 | --- | --- |
@@ -131,7 +135,7 @@ Registration, login and resource GET routes remain public.
 | reviews/ | POST once per guest per place, never for one's own place |
 | reviews/{id} | PUT or DELETE by the author |
 | users/{id} | PUT your own first_name or last_name only |
-| amenities/ and amenities/{id} | POST and PUT require login |
+| amenities/ and amenities/{id} | POST and PUT require admin access |
 
 Omit owner_id and user_id when creating places and reviews. The access token
 supplies the identity. Conflicting IDs, duplicate reviews and invalid fields
@@ -141,3 +145,32 @@ Deleting a place removes its reviews and preserves shared amenities.
 
 Run `python -m unittest tests.test_access -v` and then
 `python -m unittest discover -s tests` from part3 with the virtual environment active.
+
+## Task 4 — Administrator access
+
+Run `python run.py --admin` from part3 with the virtual environment active.
+Use synthetic credentials. The prompt creates one administrator in this
+local server process only. Restarting clears all in-memory data. The server
+binds to localhost with debugging and reloading disabled in this mode.
+Without --admin the server starts empty. There are no default credentials.
+
+The server requires both a signed is_admin=true claim and an active admin
+role in the repository. A demotion takes effect on the next request.
+Promotion requires a fresh login. Missing credentials return 401, insufficient
+privileges 403, and invalid fields or duplicate emails 400.
+
+| Endpoint | Administrator permissions |
+| --- | --- |
+| POST /api/v1/users/ | Create a regular account |
+| PUT /api/v1/users/{id} | Edit names, unique email and bcrypt-protected password |
+| POST /api/v1/amenities/ | Create an amenity |
+| PUT /api/v1/amenities/{id} | Rename an amenity |
+| PUT or DELETE /api/v1/places/{id} | Manage any listing |
+| PUT or DELETE /api/v1/reviews/{id} | Manage any review |
+
+Regular users retain Task 3 profile and ownership permissions. Creation
+uses the token identity for all roles. Review uniqueness and self-review
+checks still apply. No API request can reassign ownership or grant a role.
+
+Run `python -m unittest tests.test_admin -v` for administrator tests and
+`python -m unittest discover -s tests` for the full suite.

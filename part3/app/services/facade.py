@@ -55,7 +55,10 @@ class HBnBFacade:
                 other = self.get_user_by_email(user_data["email"])
                 if other is not None and other.id != user_id:
                     raise ValueError("Email already registered")
-            self.user_repo.update(user_id, user_data)
+            if "password" in user_data:
+                user.update_credentials(user_data)
+            else:
+                self.user_repo.update(user_id, user_data)
             return user
 
     def get_place(self, place_id):
