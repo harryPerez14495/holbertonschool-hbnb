@@ -1,7 +1,7 @@
 """Represent a person who can own places and write reviews."""
 import re
 
-from sqlalchemy.orm import reconstructor, validates
+from sqlalchemy.orm import validates
 
 from app.extensions import db, password_hasher
 
@@ -70,14 +70,11 @@ class User(BaseModel):
         super().__init__(first_name=first_name, last_name=last_name,
                          email=email, is_admin=is_admin)
         self._set_hash(self._updated_hash(password))
-        self._init_links()
 
-    @reconstructor
-    def _init_links(self):
-        """SQLAlchemy skips __init__ when loading rows."""
-        self._ready = True
-        self._places = {}
-        self._reviews = {}
+    places = db.relationship("Place", back_populates="owner",
+                             passive_deletes="all", order_by="Place.created_at")
+    reviews = db.relationship("Review", back_populates="user",
+                              passive_deletes="all", order_by="Review.created_at")
 
     @staticmethod
     def _validate_password(password):
@@ -130,11 +127,3 @@ class User(BaseModel):
                 self._password_hash, password)
         except ValueError:
             return False
-
-    @property
-    def places(self):
-        return list(self._places.values())
-
-    @property
-    def reviews(self):
-        return list(self._reviews.values())

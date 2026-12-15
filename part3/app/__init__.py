@@ -8,10 +8,12 @@ from flask_jwt_extended import JWTManager
 from flask_jwt_extended.exceptions import JWTExtendedException
 from flask_restx import Api
 from jwt.exceptions import InvalidTokenError
+from sqlalchemy import event
 
 from app.api.v1 import namespaces
-from app.extensions import db
+from app.extensions import db, enable_sqlite_keys
 from app.persistence.repository import InMemoryRepository
+from app.persistence.schema import prepare_schema
 from app.services import HBnBFacade
 from config import Config, config
 
@@ -44,10 +46,13 @@ def create_app(config_class="config.DevelopmentConfig"):
         service = HBnBFacade(InMemoryRepository, user_repo=InMemoryRepository())
     elif backend == "sqlalchemy":
         db.init_app(app)
+        with app.app_context():
+            if db.engine.dialect.name == "sqlite":
+                event.listen(db.engine, "connect", enable_sqlite_keys)
         service = HBnBFacade()
         if app.testing or app.config.get("AUTO_CREATE_SCHEMA", False):
             with app.app_context():
-                db.create_all()
+                prepare_schema()
     else:
         raise ValueError("Unknown USER_REPOSITORY")
     app.extensions["hbnb_facade"] = service

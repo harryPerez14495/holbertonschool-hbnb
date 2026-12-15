@@ -1,4 +1,4 @@
-"""Task 7: scalar CRUD in a disposable file without SQL relationships."""
+"""Entity CRUD with required ownership in a disposable database."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,6 +25,16 @@ class EntityPersistenceTests(unittest.TestCase):
                              str(Path(folder.name) / "task7.sqlite"))
         self.boot()
         self.addCleanup(self.close)
+        def account(name):
+            return self.service.create_user(dict(first_name=name, last_name="Test",
+                email=name+"@fixture.org", password="test-only")).id
+        self.owner = account("host")
+        self.author = account("visitor")
+        self.listing = dict(LISTING, owner_id=self.owner)
+
+    def rating(self):
+        place = self.service.create_place(self.listing)
+        return dict(RATING, user_id=self.author, place_id=place.id)
 
     def boot(self):
         self.app = create_app(self.settings)
@@ -41,20 +51,21 @@ class EntityPersistenceTests(unittest.TestCase):
         self.close()
         self.boot()
 
-    def test_schema_only_scalar_columns(self):
+    def test_schema_with_required_links(self):
         schema = inspect(db.engine)
         self.assertCountEqual(schema.get_table_names(),
-                              ["users", "places", "amenities", "reviews"])
-        for model, fields in ((Place, set(LISTING)), (Review, set(RATING)),
+                              ["users", "places", "amenities", "reviews", "place_amenity"])
+        for model, fields in ((Place, set(self.listing)),
+                              (Review, set(RATING) | {"user_id", "place_id"}),
                               (Amenity, {"name"})):
             table = model.__tablename__
             columns = {c["name"] for c in schema.get_columns(table)}
             self.assertEqual(columns, fields | {"id", "created_at", "updated_at"})
             self.assertEqual(schema.get_pk_constraint(table)["constrained_columns"],
                              ["id"])
-        for model in (User, Place, Review, Amenity):
-            self.assertEqual(schema.get_foreign_keys(model.__tablename__), [])
-            self.assertEqual(len(inspect(model).relationships), 0)
+        for model, count in ((User, 0), (Place, 1), (Review, 2), (Amenity, 0)):
+            self.assertEqual(len(schema.get_foreign_keys(model.__tablename__)), count)
+            self.assertGreater(len(inspect(model).relationships), 0)
 
     def test_repository_contract(self):
         for model, data, key, value in (
@@ -64,6 +75,10 @@ class EntityPersistenceTests(unittest.TestCase):
         ):
             with self.subTest(entity=model.__name__):
                 repo = SQLAlchemyRepository(model)
+                if model is Place:
+                    data = self.listing
+                if model is Review:
+                    data = self.rating()
                 item = model(**data)
                 uid = item.id
                 repo.add(item)
@@ -78,7 +93,7 @@ class EntityPersistenceTests(unittest.TestCase):
                 self.assertIsNone(repo.get(uid))
 
     def test_place_crud(self):
-        uid = self.service.create_place(LISTING).id
+        uid = self.service.create_place(self.listing).id
         self.restart()
         place = self.service.get_place(uid)
         self.assertEqual({k: getattr(place, k) for k in LISTING}, LISTING)
@@ -91,7 +106,7 @@ class EntityPersistenceTests(unittest.TestCase):
         self.assertIsNone(self.service.get_place(uid))
 
     def test_review_crud(self):
-        uid = self.service.create_review(RATING).id
+        uid = self.service.create_review(self.rating()).id
         self.restart()
         self.assertEqual(self.service.get_review(uid).text, RATING["text"])
         self.service.update_review(uid, {"rating": 3})
@@ -114,7 +129,7 @@ class EntityPersistenceTests(unittest.TestCase):
         self.assertEqual(self.service.get_all_amenities(), [])
 
     def test_failed_update_preserves_row(self):
-        item = self.service.create_place(LISTING)
+        item = self.service.create_place(self.listing)
         uid = item.id
         for changes in ({"title": "New", "price": 0}, {"latitude": 91},
                         {"longitude": -181}, {"id": "other"}):
@@ -124,7 +139,7 @@ class EntityPersistenceTests(unittest.TestCase):
         self.assertEqual(self.service.get_place(uid).title, "Casa")
 
     def test_database_checks_rating(self):
-        review = self.service.create_review(RATING)
+        review = self.service.create_review(self.rating())
         with self.assertRaises(IntegrityError):
             db.session.execute(db.update(Review).values(rating=6))
         db.session.rollback()
@@ -141,10 +156,10 @@ class EntityPersistenceTests(unittest.TestCase):
         url = "/api/v1/places/" + place["id"]
         response = client.get(url)
         self.assertEqual(response.status_code, 200)
-        self.assertIsNone(response.json["owner"])
+        self.assertEqual(response.json["owner"]["id"], place["owner_id"])
         token = client.post("/api/v1/auth/login", json=credentials).json["access_token"]
         client.environ_base["HTTP_AUTHORIZATION"] = "Bearer " + token
         self.assertEqual(client.put(url, json={"price": 1}).status_code, 403)
         self.assertEqual(client.delete(url).status_code, 403)
         self.assertEqual(client.post("/api/v1/reviews/", json=dict(
-            RATING, place_id=place["id"])).status_code, 400)
+            RATING, place_id=place["id"])).status_code, 201)

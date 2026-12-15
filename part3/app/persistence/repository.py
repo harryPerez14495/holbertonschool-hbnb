@@ -140,3 +140,5 @@ class SQLAlchemyRepository(Repository):
         if obj is not None:
             with self._write():
                 self.session.delete(obj)
+            # Drop stale reverse collections after database cascades.
+            self.session.expire_all()

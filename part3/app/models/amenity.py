@@ -1,6 +1,4 @@
 """Represent a feature shared by multiple places."""
-from sqlalchemy.orm import reconstructor
-
 from app.extensions import db
 from .base_model import BaseModel, text
 
@@ -14,13 +12,7 @@ class Amenity(BaseModel):
 
     def __init__(self, name):
         super().__init__(name=name)
-        self._init_links()
 
-    @reconstructor
-    def _init_links(self):
-        self._ready = True
-        self._places = {}
-
-    @property
-    def places(self):
-        return list(self._places.values())
+    places = db.relationship("Place", secondary="place_amenity",
+                             back_populates="amenities", order_by="Place.created_at",
+                             passive_deletes=True)

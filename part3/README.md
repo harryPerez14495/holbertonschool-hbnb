@@ -1,4 +1,4 @@
-# HBnB · Part 3 · Tasks 0–7
+# HBnB · Part 3 · Tasks 0–8
 
 The application factory in `app/__init__.py` loads configuration before
 initializing the facade and registering Flask-RESTX namespaces. Each app has
@@ -229,8 +229,7 @@ Administrators can edit another account or delete it via DELETE
 return 409. A deleted user's JWT is rejected on the next protected request.
 Duplicate emails return 400. A failed write rolls back the transaction.
 
-Keep the instance directory and database files out of Git. Creating
-missing tables does not migrate an older schema or erase existing rows.
+Keep the instance directory and database files out of Git.
 
 ## Task 7 — Scalar persistence for places, reviews and amenities
 
@@ -247,21 +246,62 @@ The facade provides create, get, get_all, update and delete operations for
 each entity. Use delete_amenity at the service layer. The existing HTTP
 contract for amenities still exposes GET, POST and PUT only.
 
-No foreign keys, association tables or ORM relationships are defined.
-Existing API ownership and display links last for one application process.
-Use one process during this intermediate step. After restart the rows
-remain readable, but owner_id, place_id and user_id can be null and
-nested lists can be empty. Regular users cannot modify unowned rows.
-A place with no known owner cannot receive reviews until its ownership
-can be established. The next task covers persistent relationships.
+## Task 8 — Persistent relationships
 
-From part3 with the virtual environment active, run the following checks.
+The SQLAlchemy models use explicit back_populates on both sides of each
+relationship. The facade now reads these collections from the database.
+
+| Parent collection | Reverse attribute | Database key |
+| --- | --- | --- |
+| User.places | Place.owner | places.owner_id |
+| User.reviews | Review.user | reviews.user_id |
+| Place.reviews | Review.place | reviews.place_id |
+| Place.amenities | Amenity.places | place_amenity(place_id, amenity_id) |
+
+Each place has one owner. Each review requires a place and an author.
+The database enforces unique author/place pairs and a composite primary
+key for amenity assignments. The API still verifies the JWT, checks
+ownership and prevents self-reviews. Removing a place deletes its reviews
+and amenity assignments. Shared amenities and users survive. Removing an
+amenity only removes the feature and its assignments. Linked users are
+protected against deletion. SQLite foreign keys are enabled on each connection.
+
+### Upgrading a development SQLite database
+
+Before starting the server, stop previous instances and back up any local
+data you wish to retain independently. On first development startup the
+factory detects the Task 7 tables. Those rows have no stored owner, author
+or place identifiers. The upgrade keeps users and amenities active, renames
+the original tables to task7_places and task7_reviews, and creates empty
+active places, reviews and place_amenity tables in one transaction.
+The archived rows are available through SQLite but are absent from API
+results. Restore them to active use only with verified ownership and review
+references. The upgrade does not infer links or overwrite an existing archive.
+Fresh databases use only the five active tables. Production schema management
+remains separate.
+
+### Verification from part3
 
 ```bash
-python -m unittest tests.test_entity_persistence -v
+source .venv/bin/activate
+python -m unittest tests.test_relationships -v
 python -m unittest discover -s tests
 ```
 
-The new tests use temporary SQLite files. Starting the development app
-with `python run.py` adds missing tables to the configured database.
-Use `python run.py --admin` only to create a new administrator.
+Tests use disposable databases. Start the development server with
+`python run.py`, or use `python run.py --admin` to create a new administrator.
+With a valid place ID and user ID, the following calls work in an application
+context, including after restarting with the same database.
+
+```python
+from app import create_app
+from app.services import facade
+
+app = create_app()
+with app.app_context():
+    for user in facade.get_all_users():
+        for place in facade.get_places_by_user(user.id):
+            print(place.title, [a.name for a in place.amenities])
+            for review in facade.get_reviews_by_place(place.id):
+                print(review.user.first_name, review.rating)
+```

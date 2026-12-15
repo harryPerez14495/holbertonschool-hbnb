@@ -1,12 +1,20 @@
 """Manage listings and their relationships with owners and amenities."""
 from math import isfinite
 
-from sqlalchemy.orm import reconstructor
-
 from app.extensions import db
 from .amenity import Amenity
 from .base_model import BaseModel, text
 from .user import User
+
+
+place_amenity = db.Table(
+    "place_amenity",
+    db.Column("place_id", db.String(36),
+              db.ForeignKey("places.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("amenity_id", db.String(36),
+              db.ForeignKey("amenities.id", ondelete="CASCADE"), primary_key=True,
+              index=True),
+)
 
 
 def number(value, bound=None):
@@ -44,75 +52,69 @@ class Place(BaseModel):
         "longitude": lambda value: number(value, 180),
     }
 
-    @reconstructor
-    def _init_links(self):
-        self._ready = True
-        self._owner = self._owner_id = None
-        self._reviews = {}
-        self._amenities = {}
+    owner_id = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="RESTRICT"),
+                         nullable=False, index=True)
+    owner = db.relationship("User", back_populates="places", lazy="joined")
+    reviews = db.relationship("Review", back_populates="place",
+                              cascade="all, delete-orphan", passive_deletes=True,
+                              order_by="Review.created_at", lazy="selectin")
+    amenities = db.relationship("Amenity", secondary=place_amenity,
+                                back_populates="places", passive_deletes=True,
+                                order_by="Amenity.created_at", lazy="selectin")
 
     def __init__(self, title, description=None, price=None, latitude=None,
-                 longitude=None, owner=None):
-        if owner is not None and not isinstance(owner, User):
-            raise ValueError("Owner must be a User")
-        super().__init__(title=title, description=description, price=price,
-                         latitude=latitude, longitude=longitude)
-        self._init_links()
+                 longitude=None, owner=None, owner_id=None):
         if owner is not None:
-            self._owner = owner
-            self._owner_id = owner.id
-            owner._places[self.id] = self
+            if not isinstance(owner, User) or owner_id not in (None, owner.id):
+                raise ValueError("Invalid owner")
+            owner_id = owner.id
+        if not isinstance(owner_id, str) or not owner_id.strip():
+            raise ValueError("Owner required")
+        super().__init__(title=title, description=description, price=price,
+                         latitude=latitude, longitude=longitude, owner_id=owner_id)
+        if owner is not None:
+            self.owner = owner
 
-    @property
-    def owner(self):
-        return self._owner
-
-    @property
-    def owner_id(self):
-        return self._owner_id
-
-    @property
-    def reviews(self):
-        return list(self._reviews.values())
-
-    @property
-    def amenities(self):
-        return list(self._amenities.values())
+    def update(self, data):
+        """Validate scalars and replace the collection in one transaction."""
+        if not isinstance(data, dict):
+            raise ValueError("Expected a dictionary")
+        changes = data.copy()
+        if "amenities" not in changes:
+            return super().update(changes)
+        items = changes.pop("amenities")
+        if not isinstance(items, list) or not all(isinstance(a, Amenity) for a in items):
+            raise ValueError("Expected resolved amenities")
+        if len({a.id for a in items}) != len(items):
+            raise ValueError("Duplicate amenity")
+        super().update(changes)
+        self.amenities = items
+        self.save()
 
     def add_amenity(self, amenity):
-        """Link an amenity once, on both sides."""
         if not isinstance(amenity, Amenity):
             raise ValueError("Expected an Amenity")
-        if amenity.id not in self._amenities:
-            self._amenities[amenity.id] = amenity
-            amenity._places[self.id] = self
+        if amenity not in self.amenities:
+            self.amenities.append(amenity)
             self.save()
 
     def remove_amenity(self, amenity):
-        """Remove the link without deleting the shared amenity."""
         if not isinstance(amenity, Amenity):
             raise ValueError("Expected an Amenity")
-        if self._amenities.pop(amenity.id, None) is not None:
-            amenity._places.pop(self.id, None)
+        if amenity in self.amenities:
+            self.amenities.remove(amenity)
             self.save()
 
     def add_review(self, review):
-        """Link a review to this listing and its author exactly once."""
         from .review import Review
-
         if not isinstance(review, Review) or review.place is not self:
             raise ValueError("Expected a review for this place")
-        if review.id not in self._reviews:
-            self._reviews[review.id] = review
-            review.user._reviews[review.id] = review
-            self.save()
+        if review not in self.reviews:
+            self.reviews.append(review)
 
     def remove_review(self, review):
-        """Unlist a review from this place and its author."""
         from .review import Review
-
         if not isinstance(review, Review) or review.place is not self:
             raise ValueError("Expected a review for this place")
-        if self._reviews.pop(review.id, None) is not None:
-            review.user._reviews.pop(review.id, None)
-            self.save()
+        review.place = None
+        review.user = None

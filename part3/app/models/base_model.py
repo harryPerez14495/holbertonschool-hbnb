@@ -2,6 +2,8 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from sqlalchemy.orm import reconstructor
+
 from app.extensions import db
 
 
@@ -40,6 +42,10 @@ class BaseModel(db.Model):
         self._ready = False
         for key, value in values.items():
             setattr(self, key, value)
+        self._ready = True
+
+    @reconstructor
+    def _loaded(self):
         self._ready = True
 
     def __setattr__(self, key, value):

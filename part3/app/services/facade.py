@@ -1,6 +1,8 @@
 """Coordinate access to the four HBnB repositories."""
 from threading import RLock
 
+from sqlalchemy.exc import IntegrityError
+
 from app.models.amenity import Amenity
 from app.models.place import Place
 from app.models.review import Review
@@ -17,7 +19,6 @@ class HBnBFacade:
         self._reviews_lock = RLock()
         self.user_repo = (UserRepository() if user_repo is None
                           else user_repo)
-        self._user_links = {}
 
         def repository(model):
             if repository_factory is not None:
@@ -27,34 +28,22 @@ class HBnBFacade:
         self.place_repo = repository(Place)
         self.review_repo = repository(Review)
         self.amenity_repo = repository(Amenity)
-        # Keep only the pre-existing Task 6 links alive between requests.
-        # The database remains the source of all scalar fields.
-        self._place_links = {}
-        self._review_links = {}
-        self._amenity_links = {}
-
-    def _attach_links(self, user):
-        """Share transient reverse links across separate ORM sessions."""
-        if user is not None and isinstance(user, User):
-            user._places, user._reviews = self._user_links.setdefault(
-                user.id, (user._places, user._reviews))
-        return user
 
     def get_all_users(self):
         """List users through the repository interface."""
         with self._users_lock:
-            return [self._attach_links(u) for u in self.user_repo.get_all()]
+            return self.user_repo.get_all()
 
     def get_user(self, user_id):
         """Find a user by id."""
-        return self._attach_links(self.user_repo.get(user_id))
+        return self.user_repo.get(user_id)
 
     def get_user_by_email(self, email):
         """Look up a user by email address."""
         if isinstance(self.user_repo, UserRepository):
-            return self._attach_links(self.user_repo.get_user_by_email(email))
+            return self.user_repo.get_user_by_email(email)
         email = normalize_email(email)
-        return self._attach_links(self.user_repo.get_by_attribute("email", email))
+        return self.user_repo.get_by_attribute("email", email)
 
     def create_user(self, user_data):
         """Register a user with a unique normalized email."""
@@ -65,7 +54,7 @@ class HBnBFacade:
             if self.get_user_by_email(user.email) is not None:
                 raise ValueError("Email already registered")
             self.user_repo.add(user)
-            return self._attach_links(user)
+            return user
 
     def update_user(self, user_id, user_data):
         """Reject email conflicts before changing the user."""
@@ -83,7 +72,7 @@ class HBnBFacade:
             return user
 
     def delete_user(self, user_id):
-        """Prevent dangling references to accounts in the memory stores."""
+        """Protect accounts that still own listings or reviews."""
         with self._users_lock, self._reviews_lock:
             user = self.get_user(user_id)
             if user is None:
@@ -91,36 +80,24 @@ class HBnBFacade:
             if user.places or user.reviews:
                 raise ValueError("Account has places or reviews")
             self.user_repo.delete(user_id)
-            self._user_links.pop(user_id, None)
             return True
 
-    def _place(self, item):
-        if item is not None:
-            links = self._place_links.setdefault(
-                item.id, (item.owner, item.owner_id, item._reviews, item._amenities))
-            item._owner, item._owner_id, item._reviews, item._amenities = links
-        return item
-
-    def _review(self, item):
-        if item is not None:
-            links = self._review_links.setdefault(
-                item.id, (item.place, item.user, item.user_id))
-            item._place, item._user, item._user_id = links
-        return item
-
-    def _amenity(self, item):
-        if item is not None:
-            item._places = self._amenity_links.setdefault(item.id, item._places)
-        return item
-
     def get_place(self, place_id):
-        return self._place(self.place_repo.get(place_id))
+        return self.place_repo.get(place_id)
 
     def get_review(self, review_id):
-        return self._review(self.review_repo.get(review_id))
+        return self.review_repo.get(review_id)
 
     def get_amenity(self, amenity_id):
-        return self._amenity(self.amenity_repo.get(amenity_id))
+        return self.amenity_repo.get(amenity_id)
+
+    def get_places_by_user(self, user_id):
+        user = self.get_user(user_id)
+        return None if user is None else list(user.places)
+
+    def get_reviews_by_user(self, user_id):
+        user = self.get_user(user_id)
+        return None if user is None else list(user.reviews)
 
     @staticmethod
     def _check_amenity_data(data):
@@ -133,11 +110,11 @@ class HBnBFacade:
         self._check_amenity_data(amenity_data)
         amenity = Amenity(**amenity_data)
         self.amenity_repo.add(amenity)
-        return self._amenity(amenity)
+        return amenity
 
     def get_all_amenities(self):
         """Retrieve all amenities through the repository interface."""
-        return [self._amenity(a) for a in self.amenity_repo.get_all()]
+        return self.amenity_repo.get_all()
 
     def update_amenity(self, amenity_id, amenity_data):
         """Rename an existing amenity or return None for a missing id."""
@@ -148,24 +125,20 @@ class HBnBFacade:
         return self.get_amenity(amenity_id)
 
     def delete_amenity(self, amenity_id):
-        """Discard a feature and remove its temporary display links."""
+        """Delete a shared feature without removing its listings."""
         item = self.get_amenity(amenity_id)
         if item is None:
             return False
+        if not isinstance(self.amenity_repo, SQLAlchemyRepository):
+            item.places.clear()
         self.amenity_repo.delete(amenity_id)
-        for place in item.places:
-            place._amenities.pop(amenity_id, None)
-        item._places.clear()
-        self._amenity_links.pop(amenity_id, None)
         return True
 
     def get_place_amenities(self, place):
-        """Read current names, including edits from another request."""
-        return [self.get_amenity(key) for key in place._amenities]
+        return list(place.amenities)
 
     def get_all_places(self):
-        """List the stored places."""
-        return [self._place(p) for p in self.place_repo.get_all()]
+        return self.place_repo.get_all()
 
     def _place_fields(self, data, current=None):
         """Resolve all references before touching any object or reverse link."""
@@ -209,39 +182,24 @@ class HBnBFacade:
     def create_place(self, place_data):
         """Create a listing after validating its owner and amenities."""
         with self._users_lock:
-            if isinstance(place_data, dict) and "owner_id" not in place_data:
-                if set(place_data) - set(Place._checks) or "title" not in place_data:
-                    raise ValueError("Invalid scalar listing")
-                fields, amenities = place_data, None
-            else:
-                fields, amenities = self._place_fields(place_data)
+            fields, amenities = self._place_fields(place_data)
             place = Place(**fields)
-            for amenity in amenities or []:
-                place.add_amenity(amenity)
-            try:
-                self.place_repo.add(place)
-            except Exception:
-                if place.owner is not None:
-                    place.owner._places.pop(place.id, None)
-                for item in amenities or []:
-                    item._places.pop(place.id, None)
-                raise
-            return self._place(place)
+            place.amenities = amenities or []
+            self.place_repo.add(place)
+            return place
 
     def delete_place(self, place_id):
-        """Remove a listing, its reviews and links to shared amenities."""
+        """Delete dependent reviews and links, retaining shared features."""
         with self._reviews_lock:
             place = self.get_place(place_id)
             if place is None:
                 return False
-            for key in list(place._reviews):
-                self.delete_review(key)
-            for amenity in place.amenities:
-                place.remove_amenity(amenity)
+            if not isinstance(self.place_repo, SQLAlchemyRepository):
+                for review in list(place.reviews):
+                    self.delete_review(review.id)
+                place.amenities.clear()
+                place.owner = None
             self.place_repo.delete(place_id)
-            if place.owner is not None:
-                place.owner._places.pop(place_id, None)
-            self._place_links.pop(place_id, None)
             return True
 
     def update_place(self, place_id, place_data):
@@ -255,19 +213,15 @@ class HBnBFacade:
         if place is None:
             return None
         fields, amenities = self._place_fields(place_data, place)
-        if fields:
-            self.place_repo.update(place_id, fields)
         if amenities is not None:
-            for old in place.amenities:
-                place.remove_amenity(old)
-            for item in amenities:
-                place.add_amenity(item)
+            fields["amenities"] = amenities
+        self.place_repo.update(place_id, fields)
         return place
 
     def get_all_reviews(self):
         """Return all stored reviews."""
         with self._reviews_lock:
-            return [self._review(r) for r in self.review_repo.get_all()]
+            return self.review_repo.get_all()
 
     def get_reviews_by_place(self, place_id):
         """Distinguish an unknown place from one with no reviews."""
@@ -275,14 +229,10 @@ class HBnBFacade:
             place = self.get_place(place_id)
             if place is None:
                 return None
-            return [self.get_review(key) for key in place._reviews]
+            return list(place.reviews)
 
     def create_review(self, review_data):
         """Validate both references before attaching a review."""
-        if isinstance(review_data, dict) and set(review_data) == {"text", "rating"}:
-            review = Review(**review_data)
-            self.review_repo.add(review)
-            return self._review(review)
         required = {"text", "rating", "place_id", "user_id"}
         if not isinstance(review_data, dict) or set(review_data) != required:
             raise ValueError("Expected text, rating, user_id and place_id")
@@ -305,10 +255,13 @@ class HBnBFacade:
                             place=place, user=user)
             try:
                 self.review_repo.add(review)
+            except IntegrityError as exc:
+                raise ValueError("Duplicate review or invalid reference") from exc
             except Exception:
-                place.remove_review(review)
+                if review.place is place:
+                    place.remove_review(review)
                 raise
-            return self._review(review)
+            return review
 
     def update_review(self, review_id, review_data):
         """Validate all changes together without transferring ownership."""
@@ -333,9 +286,7 @@ class HBnBFacade:
             review = self.get_review(review_id)
             if review is None:
                 return False
+            if not isinstance(self.review_repo, SQLAlchemyRepository):
+                review.place.remove_review(review)
             self.review_repo.delete(review_id)
-            if review.place is not None:
-                review.place._reviews.pop(review_id, None)
-                review.user._reviews.pop(review_id, None)
-            self._review_links.pop(review_id, None)
             return True

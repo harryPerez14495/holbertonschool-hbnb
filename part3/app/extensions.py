@@ -3,7 +3,16 @@ from flask import current_app, has_app_context
 from flask_bcrypt import Bcrypt
 from flask_sqlalchemy import SQLAlchemy
 
-# Listings and reviews still hold user references across request boundaries.
+
+def enable_sqlite_keys(connection, record):
+    """SQLite requires foreign key enforcement on every new connection."""
+    cursor = connection.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys=ON")
+    finally:
+        cursor.close()
+
+
 db = SQLAlchemy(session_options={"expire_on_commit": False})
 
 _default = Bcrypt()

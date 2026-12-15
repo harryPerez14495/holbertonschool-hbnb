@@ -90,6 +90,7 @@ class AmenityTests(unittest.TestCase):
         owner = User("Ana", "Díaz", "ana@example.org", password="test-only")
         place = Place("Casa", "Ponce", 80, 18, -66, owner)
         place.add_amenity(amenity)
+        self.service.place_repo.add(place)
         res = self.client.put(URL + item["id"], json={"name": "Pool"})
         self.assertEqual(res.json, dict(item, name="Pool"))
         self.assertEqual(place.amenities[0].name, "Pool")
