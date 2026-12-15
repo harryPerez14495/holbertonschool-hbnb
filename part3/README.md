@@ -1,8 +1,8 @@
-# HBnB · Part 3 · Tasks 0–5
+# HBnB · Part 3 · Tasks 0–6
 
 The application factory in `app/__init__.py` loads configuration before
 initializing the facade and registering Flask-RESTX namespaces. Each app has
-a separate configuration and its own in-memory repositories. The API retains
+a separate configuration. Users persist in SQLite by default. The API retains
 the users, amenities, places and reviews routes developed in Part 2.
 
 ## Run from the repository root
@@ -51,9 +51,8 @@ custom = create_app({"TESTING": True, "DEBUG": False})
 
 Set SECRET_KEY in the environment before importing the app for features
 that require signing. Keep secrets out of Git. Only use the development
-server on loopback with synthetic records. The production profile only
-configures flags. Role-based access control, SQLAlchemy and database persistence
-are separate tasks. Restarting the process clears all data.
+server on loopback with synthetic records. Production requires an externally
+managed schema. Development creates missing tables on startup.
 
 ## References
 
@@ -71,7 +70,7 @@ first_name, last_name and email. The hash is never serialized. Only administrato
 
 Development and production use cost 12. Only the isolated testing profile
 uses cost 4 to speed up synthetic fixtures. Never use it for real accounts.
-No data migration is needed for these empty, in-memory repositories.
+Accounts created before Task 6 were temporary and cannot be recovered from memory.
 
 Start the local server with --admin and enter a temporary email and password.
 Log in via POST /api/v1/auth/login in Swagger. In a second terminal, use the
@@ -99,8 +98,8 @@ export JWT_SECRET_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.toke
 .venv/bin/python run.py --admin
 ```
 
-Without that variable each app generates a temporary key. Restarting clears
-users and invalidates local tokens. Keep credentials and keys out of Git.
+Without that variable a restart invalidates local tokens. Log in again with
+the saved account. Keep credentials and keys out of Git.
 Use HTTPS outside localhost. Never log or share a bearer token.
 
 Register Ana using the example above, then run in a second shell.
@@ -149,10 +148,9 @@ Run `python -m unittest tests.test_access -v` and then
 ## Task 4 — Administrator access
 
 Run `python run.py --admin` from part3 with the virtual environment active.
-Use synthetic credentials. The prompt creates one administrator in this
-local server process only. Restarting clears all in-memory data. The server
-binds to localhost with debugging and reloading disabled in this mode.
-Without --admin the server starts empty. There are no default credentials.
+Use synthetic credentials. Create the administrator only on the first run.
+For later sessions use `python run.py` with the same database. The server
+does not promote or reset an account with a duplicate address.
 
 The server requires both a signed is_admin=true claim and an active admin
 role in the repository. A demotion takes effect on the next request.
@@ -163,6 +161,7 @@ privileges 403, and invalid fields or duplicate emails 400.
 | --- | --- |
 | POST /api/v1/users/ | Create a regular account |
 | PUT /api/v1/users/{id} | Edit names, unique email and bcrypt-protected password |
+| DELETE /api/v1/users/{id} | Delete another unlinked account |
 | POST /api/v1/amenities/ | Create an amenity |
 | PUT /api/v1/amenities/{id} | Rename an amenity |
 | PUT or DELETE /api/v1/places/{id} | Manage any listing |
@@ -194,38 +193,45 @@ failure. Updates preserve the model's validation and bcrypt hashing.
 Each write owns its transaction. Avoid mixing unrelated pending changes
 in the same session.
 
-HBnBFacade() now chooses SQLAlchemyRepository(User) for users. The other
-three resources still use memory. The application factory temporarily
-injects a separate InMemoryRepository for users when USER_REPOSITORY is
-"memory" (the current default). This keeps the HTTP API usable before
-mapping. Inspect the SQL configuration without performing any queries:
+## Task 6 — Persistent users
 
-```python
-from app import create_app
-from app.persistence.repository import SQLAlchemyRepository
+The abstract BaseModel supplies a UUID primary key and UTC creation and
+update timestamps. User maps to the users table. Names are validated, email
+is normalized and unique, is_admin defaults to false and password contains
+only a salted bcrypt hash. The HTTP response uses an explicit allowlist.
 
-app = create_app({"USER_REPOSITORY": "sqlalchemy"})
-assert isinstance(app.extensions["hbnb_facade"].user_repo, SQLAlchemyRepository)
-assert "sqlalchemy" not in app.extensions
+UserRepository extends SQLAlchemyRepository. The facade delegates user
+CRUD and email lookups to it. The factory binds db after loading config.
+Development uses sqlite:///hbnb.db relative to Flask's instance folder.
+To change the file, set DATABASE_URL before starting the process.
+Testing uses a separate SQLite database. The optional memory adapter
+remains available via USER_REPOSITORY="memory" for isolated unit tests.
+
+### Verify locally
+
+From part3 with the virtual environment active, run the following.
+
+```bash
+python -m unittest tests.test_user_persistence -v
+python -m unittest discover -s tests
+python run.py --admin
 ```
 
-The extension in app/extensions.py is unbound. The default URI
-sqlite:///hbnb.db would resolve inside the Flask instance directory.
-No engine, tables or SQLite file are created in Task 5. Repository tests
-simulate sessions, statements and mapper metadata. They do not establish
-that data survives a process restart.
+Use a synthetic email and a unique test password. In Swagger at
+http://127.0.0.1:5000/api/v1/ log in through POST /api/v1/auth/login.
+Authorize with Bearer followed by the returned token. Use POST /api/v1/users/
+to add a second account. Stop the server with Ctrl+C and start it again
+with `python run.py`. Log in again with the second account. The same
+user ID should be visible in GET /api/v1/auth/protected.
 
-### Next task only
+Administrators can edit another account or delete it via DELETE
+/api/v1/users/{id}. Self-deletion and accounts with places or reviews
+return 409. A deleted user's JWT is rejected on the next protected request.
+Duplicate emails return 400. A failed write rolls back the transaction.
 
-1. Map User with its primary key, unique normalized email, password hash
-   and other persistent fields. Keep the existing validation methods.
-2. Set the database URI before binding the shared db extension in the
-   factory with db.init_app(app). Import mapped models before schema setup.
-3. Prepare the schema once inside an application context. Use a separate
-   temporary database for integration tests.
-4. Select USER_REPOSITORY="sqlalchemy" for the mapped application. Exercise
-   CRUD in an app context, reopen a session, and verify persistence,
-   duplicate email handling, rollback and login after a password change.
-
-References: [Flask-SQLAlchemy quick start](https://flask-sqlalchemy.palletsprojects.com/en/stable/quickstart/)
-and [SQLAlchemy sessions](https://docs.sqlalchemy.org/en/20/orm/session_basics.html).
+Places, amenities and reviews still live in memory and disappear on
+restart. The facade shares reverse links by user ID between requests
+in one process. No other tables are created in this step. Use one
+development process until the remaining entities are mapped.
+Keep the instance directory and database files out of Git. Creating
+missing tables does not migrate an older schema or erase existing rows.

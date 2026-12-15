@@ -13,6 +13,9 @@ USERS = "/api/v1/users/"
 class ReviewApiTests(unittest.TestCase):
     def setUp(self):
         app = create_app("testing")
+        ctx = app.app_context()
+        ctx.push()
+        self.addCleanup(ctx.pop)
         self.client = app.test_client()
         self.admin = admin_client(self.client.application)
         self.service = app.extensions["hbnb_facade"]

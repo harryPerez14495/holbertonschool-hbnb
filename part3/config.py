@@ -6,8 +6,7 @@ from datetime import timedelta
 class Config:
     """Use conservative defaults and obtain any signing key externally."""
 
-    # Keep existing endpoints operational until User is mapped.
-    USER_REPOSITORY = "memory"
+    USER_REPOSITORY = "sqlalchemy"
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "sqlite:///hbnb.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     BCRYPT_LOG_ROUNDS = 12
@@ -23,12 +22,14 @@ class DevelopmentConfig(Config):
     """Enable debugging only for local development."""
 
     DEBUG = True
+    AUTO_CREATE_SCHEMA = True
 
 
 class TestingConfig(Config):
     """Enable Flask's test mode without the interactive debugger."""
 
     TESTING = True
+    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     BCRYPT_LOG_ROUNDS = 4  # Synthetic test fixtures only.
 
 

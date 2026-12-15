@@ -17,12 +17,15 @@ class Review(BaseModel):
     text = Field(text)
     rating = Field(rating_value)
 
+    __abstract__ = True  # Still stored in memory.
+
     def __init__(self, text, rating, place, user):
         if not isinstance(place, Place) or not isinstance(user, User):
             raise ValueError("A review requires a Place and a User")
         super().__init__(text=text, rating=rating)
         self._place = place
         self._user = user
+        self._user_id = user.id
         place.add_review(self)
 
     @property
@@ -39,4 +42,4 @@ class Review(BaseModel):
 
     @property
     def user_id(self):
-        return self.user.id
+        return self._user_id

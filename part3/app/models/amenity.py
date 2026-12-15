@@ -7,6 +7,8 @@ class Amenity(BaseModel):
 
     name = Field(lambda value: text(value, 50))
 
+    __abstract__ = True  # Still stored in memory.
+
     def __init__(self, name):
         super().__init__(name=name)
         self._places = {}

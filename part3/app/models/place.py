@@ -28,6 +28,8 @@ class Place(BaseModel):
     latitude = Field(lambda value: number(value, 90))
     longitude = Field(lambda value: number(value, 180))
 
+    __abstract__ = True  # Still stored in memory.
+
     def __init__(self, title, description=None, price=None, latitude=None,
                  longitude=None, owner=None):
         if not isinstance(owner, User):
@@ -35,6 +37,7 @@ class Place(BaseModel):
         super().__init__(title=title, description=description, price=price,
                          latitude=latitude, longitude=longitude)
         self._owner = owner
+        self._owner_id = owner.id
         self._reviews = {}
         self._amenities = {}
         owner._places[self.id] = self
@@ -45,7 +48,7 @@ class Place(BaseModel):
 
     @property
     def owner_id(self):
-        return self.owner.id
+        return self._owner_id
 
     @property
     def reviews(self):

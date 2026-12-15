@@ -14,6 +14,9 @@ AMENITIES = "/api/v1/amenities/"
 class AccessTests(unittest.TestCase):
     def setUp(self):
         self.app = create_app("testing")
+        ctx = self.app.app_context()
+        ctx.push()
+        self.addCleanup(ctx.pop)
         self.service = self.app.extensions["hbnb_facade"]
         self.public = self.app.test_client()
         self.admin = admin_client(self.app)

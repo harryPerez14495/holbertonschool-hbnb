@@ -1,7 +1,7 @@
 """Check administrator permissions through real HTTP logins."""
 import unittest
 
-from app import create_app
+from app import create_app, db
 from tests.session import admin_client
 
 USERS = "/api/v1/users/"
@@ -14,6 +14,9 @@ LOGIN = "/api/v1/auth/login"
 class AdminTests(unittest.TestCase):
     def setUp(self):
         self.app = create_app("testing")
+        ctx = self.app.app_context()
+        ctx.push()
+        self.addCleanup(ctx.pop)
         self.service = self.app.extensions["hbnb_facade"]
         self.public = self.app.test_client()
         self.admin = admin_client(self.app)
@@ -101,9 +104,11 @@ class AdminTests(unittest.TestCase):
 
     def test_demoted_admin_cannot_use_old_token(self):
         self.service.get_user_by_email("fixture-admin@example.org").is_admin = False
+        db.session.commit()
         self.assertEqual(self.admin.post(USERS, json=self.other).status_code, 403)
         self.assertEqual(self.admin.put(self.url, json={"email": "a@b.org"}).status_code, 403)
 
     def test_promotion_requires_new_login(self):
         self.service.get_user(self.uid).is_admin = True
+        db.session.commit()
         self.assertEqual(self.host.post(USERS, json=self.other).status_code, 403)

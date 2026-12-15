@@ -1,13 +1,20 @@
 """Verify configuration loading, instance isolation and API registration."""
 import unittest
+from unittest.mock import patch
 
 from flask import Flask
 
-from app import create_app
+from app import create_app, db
+from config import Config
 from config import DevelopmentConfig, ProductionConfig, TestingConfig
 
 
 class FactoryTests(unittest.TestCase):
+    def setUp(self):
+        uri = patch.object(Config, "SQLALCHEMY_DATABASE_URI", "sqlite:///:memory:")
+        uri.start()
+        self.addCleanup(uri.stop)
+
     def test_default(self):
         app = create_app()
         self.assertIsInstance(app, Flask)
@@ -60,7 +67,10 @@ class FactoryTests(unittest.TestCase):
 
     def test_api_available_across_profiles(self):
         for name in ("development", "testing", "production"):
-            client = create_app(name).test_client()
+            app = create_app(name)
+            with app.app_context():
+                db.create_all()
+            client = app.test_client()
             self.assertEqual(client.get("/api/v1/").status_code, 200)
             spec = client.get("/swagger.json").get_json()
             for entity in ("users", "amenities", "places", "reviews"):

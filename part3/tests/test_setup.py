@@ -49,14 +49,14 @@ class SetupTests(unittest.TestCase):
             self.repo.update("1", {"id": "2"})
 
     def test_isolation(self):
-        with create_app("testing").app_context():
+        with create_app({"TESTING": True, "USER_REPOSITORY": "memory"}).app_context():
             facade.user_repo.add(self.user)
             self.assertIs(facade.get_user_by_email(self.user.email), self.user)
             self.assertIs(facade.get_user("1"), self.user)
             self.assertIsNone(facade.get_place("1"))
             self.assertIsNone(facade.get_review("1"))
             self.assertIsNone(facade.get_amenity("1"))
-        with create_app("testing").app_context():
+        with create_app({"TESTING": True, "USER_REPOSITORY": "memory"}).app_context():
             self.assertIsNone(facade.get_user("1"))
 
     def test_swagger(self):

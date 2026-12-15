@@ -5,7 +5,8 @@ from app.models.amenity import Amenity
 from app.models.place import Place
 from app.models.review import Review
 from app.models.user import User, normalize_email
-from app.persistence.repository import InMemoryRepository, SQLAlchemyRepository
+from app.persistence.repository import InMemoryRepository
+from app.persistence.user_repository import UserRepository
 
 
 class HBnBFacade:
@@ -14,24 +15,35 @@ class HBnBFacade:
     def __init__(self, repository_factory=InMemoryRepository, *, user_repo=None):
         self._users_lock = RLock()
         self._reviews_lock = RLock()
-        self.user_repo = (SQLAlchemyRepository(User) if user_repo is None
+        self.user_repo = (UserRepository() if user_repo is None
                           else user_repo)
+        self._user_links = {}
         self.place_repo = repository_factory()
         self.review_repo = repository_factory()
         self.amenity_repo = repository_factory()
 
+    def _attach_links(self, user):
+        """Share transient reverse links across separate ORM sessions."""
+        if user is not None and isinstance(user, User):
+            user._places, user._reviews = self._user_links.setdefault(
+                user.id, (user._places, user._reviews))
+        return user
+
     def get_all_users(self):
         """List users through the repository interface."""
         with self._users_lock:
-            return self.user_repo.get_all()
+            return [self._attach_links(u) for u in self.user_repo.get_all()]
 
     def get_user(self, user_id):
         """Find a user by id."""
-        return self.user_repo.get(user_id)
+        return self._attach_links(self.user_repo.get(user_id))
 
     def get_user_by_email(self, email):
         """Look up a user by email address."""
-        return self.user_repo.get_by_attribute("email", normalize_email(email))
+        if isinstance(self.user_repo, UserRepository):
+            return self._attach_links(self.user_repo.get_user_by_email(email))
+        email = normalize_email(email)
+        return self._attach_links(self.user_repo.get_by_attribute("email", email))
 
     def create_user(self, user_data):
         """Register a user with a unique normalized email."""
@@ -42,7 +54,7 @@ class HBnBFacade:
             if self.get_user_by_email(user.email) is not None:
                 raise ValueError("Email already registered")
             self.user_repo.add(user)
-            return user
+            return self._attach_links(user)
 
     def update_user(self, user_id, user_data):
         """Reject email conflicts before changing the user."""
@@ -58,6 +70,18 @@ class HBnBFacade:
                     raise ValueError("Email already registered")
             self.user_repo.update(user_id, user_data)
             return user
+
+    def delete_user(self, user_id):
+        """Prevent dangling references to accounts in the memory stores."""
+        with self._users_lock, self._reviews_lock:
+            user = self.get_user(user_id)
+            if user is None:
+                return False
+            if user.places or user.reviews:
+                raise ValueError("Account has places or reviews")
+            self.user_repo.delete(user_id)
+            self._user_links.pop(user_id, None)
+            return True
 
     def get_place(self, place_id):
         """Find a place by id."""
@@ -141,12 +165,13 @@ class HBnBFacade:
 
     def create_place(self, place_data):
         """Create a listing after validating its owner and amenities."""
-        fields, amenities = self._place_fields(place_data)
-        place = Place(**fields)
-        for amenity in amenities or []:
-            place.add_amenity(amenity)
-        self.place_repo.add(place)
-        return place
+        with self._users_lock:
+            fields, amenities = self._place_fields(place_data)
+            place = Place(**fields)
+            for amenity in amenities or []:
+                place.add_amenity(amenity)
+            self.place_repo.add(place)
+            return place
 
     def delete_place(self, place_id):
         """Remove a listing, its reviews and links to shared amenities."""
@@ -202,8 +227,8 @@ class HBnBFacade:
             value = review_data[key]
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Invalid {key}")
-        user = self.get_user(review_data["user_id"])
-        with self._reviews_lock:
+        with self._users_lock, self._reviews_lock:
+            user = self.get_user(review_data["user_id"])
             place = self.get_place(review_data["place_id"])
             if user is None or place is None:
                 raise ValueError("Invalid user or place")

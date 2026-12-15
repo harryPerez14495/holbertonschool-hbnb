@@ -27,6 +27,8 @@ def create_app(config_class="config.DevelopmentConfig"):
             raise ValueError(f"Unknown HBnB configuration: {config_class}")
     if isinstance(config_class, Mapping):
         app.config.from_mapping(config_class)
+        if app.testing and "SQLALCHEMY_DATABASE_URI" not in config_class:
+            app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
     elif config_class is not None:
         app.config.from_object(config_class)
 
@@ -41,7 +43,11 @@ def create_app(config_class="config.DevelopmentConfig"):
     if backend == "memory":
         service = HBnBFacade(user_repo=InMemoryRepository())
     elif backend == "sqlalchemy":
+        db.init_app(app)
         service = HBnBFacade()
+        if app.testing or app.config.get("AUTO_CREATE_SCHEMA", False):
+            with app.app_context():
+                db.create_all()
     else:
         raise ValueError("Unknown USER_REPOSITORY")
     app.extensions["hbnb_facade"] = service

@@ -13,6 +13,9 @@ DATA = dict(first_name="Ana", last_name="Díaz", email="ana@example.org")
 class UserApiTests(unittest.TestCase):
     def setUp(self):
         self.app = create_app("testing")
+        ctx = self.app.app_context()
+        ctx.push()
+        self.addCleanup(ctx.pop)
         self.client = self.app.test_client()
         self.admin = admin_client(self.app)
         self.initial = self.client.get(URL).json
@@ -113,10 +116,10 @@ class UserApiTests(unittest.TestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.put(url, json=DATA).status_code, 404)
 
-    def test_no_delete(self):
+    def test_regular_user_cannot_delete(self):
         user = self.register()
         url = URL + user["id"]
-        self.assertEqual(self.client.delete(url).status_code, 405)
+        self.assertEqual(self.client.delete(url).status_code, 403)
         self.assertEqual(self.client.get(url).json, user)
 
     def test_docs(self):
@@ -125,5 +128,6 @@ class UserApiTests(unittest.TestCase):
         item = spec["paths"][URL + "{user_id}"]
         self.assertIn("put", item)
         self.assertIn("get", item)
-        self.assertNotIn("delete", item)
+        self.assertIn("delete", item)
+        self.assertIn("403", item["delete"]["responses"])
         self.assertNotIn("password", spec["definitions"]["User"]["properties"])

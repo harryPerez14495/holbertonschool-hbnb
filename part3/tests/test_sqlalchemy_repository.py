@@ -1,4 +1,4 @@
-"""Task 5 contract checks with no engine, mapped entities or database."""
+"""Repository contract checks with a mock session and mapped User."""
 import unittest
 from unittest.mock import Mock, patch
 
@@ -33,15 +33,12 @@ class SQLRepositoryTests(unittest.TestCase):
         for repo in (service.place_repo, service.amenity_repo, service.review_repo):
             self.assertIsInstance(repo, InMemoryRepository)
 
-    def test_factory_defers_database_setup(self):
-        with patch.object(db, "init_app") as bind, patch.object(db, "create_all") as ddl:
-            app = create_app({"USER_REPOSITORY": "sqlalchemy"})
-            bind.assert_not_called()
-            ddl.assert_not_called()
-        self.assertNotIn("sqlalchemy", app.extensions)
-        self.assertIsInstance(app.extensions["hbnb_facade"].user_repo,
-                              SQLAlchemyRepository)
+    def test_factory_binds_database(self):
+        self.assertIs(self.app.extensions["sqlalchemy"], db)
         self.assertIsInstance(self.app.extensions["hbnb_facade"].user_repo,
+                              SQLAlchemyRepository)
+        memory = create_app({"USER_REPOSITORY": "memory"})
+        self.assertIsInstance(memory.extensions["hbnb_facade"].user_repo,
                               InMemoryRepository)
         with self.assertRaises(ValueError):
             create_app({"USER_REPOSITORY": "unknown"})
@@ -64,12 +61,10 @@ class SQLRepositoryTests(unittest.TestCase):
 
     @patch("app.persistence.repository.select")
     def test_facade_lookup(self, select):
-        mapper = Mock(column_attrs={"email": object()})
         self.session.scalars.return_value.first.return_value = self.user
-        with patch.object(User, "__mapper__", mapper, create=True):
-            service = HBnBFacade(user_repo=self.repo)
-            self.assertIs(service.get_user_by_email(" ANA@EXAMPLE.ORG "), self.user)
-            self.assertIsNone(self.repo.get_by_attribute("missing", None))
+        service = HBnBFacade(user_repo=self.repo)
+        self.assertIs(service.get_user_by_email(" ANA@EXAMPLE.ORG "), self.user)
+        self.assertIsNone(self.repo.get_by_attribute("missing", None))
         select.return_value.filter_by.assert_called_once_with(email=self.user.email)
         query = select.return_value.filter_by.return_value
         query.limit.assert_called_once_with(1)

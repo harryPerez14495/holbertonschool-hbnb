@@ -2,6 +2,13 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from app.extensions import db
+
+
+def utcnow():
+    """Use UTC for timestamps, including SQLite's timezone-free values."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 def text(value, limit=None, optional=False):
     """Normalize text and enforce required fields and length limits."""
@@ -43,32 +50,31 @@ class Field:
             obj.save()
 
 
-class BaseModel:
-    """Give each entity an immutable UUID and UTC timestamps."""
+class BaseModel(db.Model):
+    """Share columns without creating a base table."""
+
+    __abstract__ = True
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid4()))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow,
+                           onupdate=utcnow)
 
     def __init__(self, **values):
-        self._id = str(uuid4())
-        self._created_at = self._updated_at = datetime.now(timezone.utc)
+        self.id = str(uuid4())
+        self.created_at = self.updated_at = utcnow()
         self._ready = False
         for key, value in values.items():
             setattr(self, key, value)
         self._ready = True
 
-    @property
-    def id(self):
-        return self._id
-
-    @property
-    def created_at(self):
-        return self._created_at
-
-    @property
-    def updated_at(self):
-        return self._updated_at
+    def __setattr__(self, key, value):
+        if key in ("id", "created_at") and getattr(self, "_ready", False):
+            raise AttributeError(f"{key} is immutable")
+        super().__setattr__(key, value)
 
     def save(self):
-        """Record when the entity last changed."""
-        self._updated_at = datetime.now(timezone.utc)
+        """Mark an object changed. The repository owns the transaction."""
+        self.updated_at = utcnow()
 
     def update(self, data):
         """Validate the full patch before committing any change."""

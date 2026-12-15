@@ -1,9 +1,11 @@
 """Represent a person who can own places and write reviews."""
 import re
 
-from app.extensions import password_hasher
+from sqlalchemy.orm import reconstructor, validates
 
-from .base_model import BaseModel, Field, text
+from app.extensions import db, password_hasher
+
+from .base_model import BaseModel, text
 
 
 def normalize_email(value):
@@ -33,15 +35,47 @@ def boolean(value):
 class User(BaseModel):
     """Store a profile and maintain its reverse relationships."""
 
-    first_name = Field(lambda value: text(value, 50))
-    last_name = Field(lambda value: text(value, 50))
-    email = Field(normalize_email)
-    is_admin = Field(boolean)
+    __tablename__ = "users"
+    first_name = db.Column(db.String(50), nullable=False)
+    last_name = db.Column(db.String(50), nullable=False)
+    email = db.Column(db.String(254), unique=True, nullable=False)
+    password = db.Column(db.String(128), nullable=False)
+    is_admin = db.Column(db.Boolean, nullable=False, default=False)
+
+    @staticmethod
+    def _checked(key, value):
+        if key in ("first_name", "last_name"):
+            return text(value, 50)
+        if key == "email":
+            return normalize_email(value)
+        if key == "is_admin":
+            return boolean(value)
+        raise ValueError(f"Unknown or protected field: {key}")
+
+    @validates("first_name", "last_name", "email", "is_admin")
+    def _validate_field(self, key, value):
+        return self._checked(key, value)
+
+    def update(self, data):
+        """Validate every value before assigning instrumented attributes."""
+        if not isinstance(data, dict):
+            raise ValueError("Expected a dictionary")
+        changes = {k: self._checked(k, v) for k, v in data.items()}
+        for key, value in changes.items():
+            setattr(self, key, value)
+        if changes:
+            self.save()
 
     def __init__(self, first_name, last_name, email, password, is_admin=False):
         super().__init__(first_name=first_name, last_name=last_name,
                          email=email, is_admin=is_admin)
-        self._password_hash = self._updated_hash(password)
+        self._set_hash(self._updated_hash(password))
+        self._init_links()
+
+    @reconstructor
+    def _init_links(self):
+        """SQLAlchemy skips __init__ when loading rows."""
+        self._ready = True
         self._places = {}
         self._reviews = {}
 
@@ -64,21 +98,28 @@ class User(BaseModel):
         return password_hasher().generate_password_hash(password).decode("utf-8")
 
     @property
-    def password(self):
-        """Expose the hash for internal use only."""
-        return self._password_hash
+    def _password_hash(self):
+        return self.password
+
+    def __setattr__(self, key, value):
+        if key == "password":
+            raise AttributeError("Use hash_password to change credentials")
+        super().__setattr__(key, value)
+
+    def _set_hash(self, hashed):
+        super().__setattr__("password", hashed)
 
     def update_credentials(self, data):
         """Validate credentials and profile before storing either change."""
         fields = data.copy()
         hashed = self._updated_hash(fields.pop("password"))
-        super().update(fields)
-        self._password_hash = hashed
+        self.update(fields)
+        self._set_hash(hashed)
         self.save()
 
     def hash_password(self, password):
         """Replace the credential only after successful validation."""
-        self._password_hash = self._updated_hash(password)
+        self._set_hash(self._updated_hash(password))
         self.save()
 
     def verify_password(self, password):

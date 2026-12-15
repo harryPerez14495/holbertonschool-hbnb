@@ -48,7 +48,7 @@ error = api.model("PlaceError", {"error": fields.String(required=True)})
 
 def serialize(place):
     """Expose public owner details and linked amenities and reviews."""
-    owner = place.owner
+    owner = facade.get_user(place.owner_id)
     return {
         "id": place.id, "title": place.title, "description": place.description or "",
         "price": place.price, "latitude": place.latitude,

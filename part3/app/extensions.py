@@ -3,8 +3,8 @@ from flask import current_app, has_app_context
 from flask_bcrypt import Bcrypt
 from flask_sqlalchemy import SQLAlchemy
 
-# Unbound until the model mapping and database setup step.
-db = SQLAlchemy()
+# Listings and reviews still hold user references across request boundaries.
+db = SQLAlchemy(session_options={"expire_on_commit": False})
 
 _default = Bcrypt()
 

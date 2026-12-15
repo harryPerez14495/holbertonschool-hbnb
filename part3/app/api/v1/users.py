@@ -1,5 +1,6 @@
 """Expose the public HBnB user profile through Flask-RESTX."""
 from flask import g, request
+from flask_jwt_extended import get_jwt_identity
 from flask_restx import Namespace, Resource, fields
 
 from app.services import facade
@@ -99,3 +100,17 @@ class UserResource(Resource):
         if user is None:
             return {"error": "User not found"}, 404
         return public_user(user), 200
+
+    @api.response(200, "User deleted")
+    @api.response(409, "Account is linked to other resources or is your own")
+    @authenticated(api, "user", admin_only=True)
+    def delete(self, user_id):
+        """Administrators may remove another unlinked account."""
+        if user_id == get_jwt_identity():
+            return {"error": "Cannot delete your own account"}, 409
+        try:
+            if not facade.delete_user(user_id):
+                return {"error": "User not found"}, 404
+        except ValueError as exc:
+            return {"error": str(exc)}, 409
+        return {"message": "User deleted"}, 200
