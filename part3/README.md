@@ -430,8 +430,17 @@ primary key. PK, FK and UK denote primary, foreign and unique keys.
 
 Deleting a place removes its reviews and amenity assignments. Shared
 amenities remain available. A user with places or reviews cannot be deleted.
-The unique name marker on amenities reflects the standalone Task 9 SQL.
-The earlier ORM model does not declare this constraint.
+Both the SQL script and ORM require unique amenity names. On startup,
+development SQLite databases receive a unique index if needed. If names
+repeat, startup stops and the schema transaction rolls back. Back up the
+database and review the affected rows before renaming any amenities.
+Use this read-only query to identify duplicates.
+
+```sql
+SELECT name, count(*) FROM amenities GROUP BY name HAVING count(*) > 1;
+```
+
+For existing production databases, manage the migration separately.
 
 ### Updating the documentation
 

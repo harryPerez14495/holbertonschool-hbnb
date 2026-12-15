@@ -156,6 +156,42 @@ class RelationshipTests(unittest.TestCase):
 
 
 class UpgradeTests(unittest.TestCase):
+    def test_amenity_upgrade(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "old.db"
+            config = dict(TESTING=True, SQLALCHEMY_DATABASE_URI="sqlite:///" + str(path))
+            conn = sqlite3.connect(path)
+            self.addCleanup(conn.close)
+            conn.executescript("""
+                CREATE TABLE amenities(id TEXT PRIMARY KEY, name TEXT NOT NULL,
+                    created_at DATETIME, updated_at DATETIME);
+                INSERT INTO amenities(id, name) VALUES ('a', 'WiFi');
+            """)
+            for _ in range(2):
+                app = create_app(config)
+                with app.app_context():
+                    db.engine.dispose()
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute("INSERT INTO amenities(id, name) VALUES ('b', 'WiFi')")
+            conn.rollback()
+            self.assertEqual(conn.execute("SELECT id, name FROM amenities").fetchall(),
+                             [('a', 'WiFi')])
+
+    def test_amenity_duplicates_stop_upgrade(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "duplicates.db"
+            conn = sqlite3.connect(path)
+            self.addCleanup(conn.close)
+            conn.executescript("""
+                CREATE TABLE amenities(id TEXT PRIMARY KEY, name TEXT NOT NULL,
+                    created_at DATETIME, updated_at DATETIME);
+                INSERT INTO amenities(id, name) VALUES ('a', 'WiFi'), ('b', 'WiFi');
+            """)
+            before = list(conn.iterdump())
+            with self.assertRaisesRegex(RuntimeError, "Duplicate amenity names"):
+                create_app(dict(TESTING=True, SQLALCHEMY_DATABASE_URI="sqlite:///" + str(path)))
+            self.assertEqual(list(conn.iterdump()), before)
+
     def test_legacy_rows_are_not_assigned_to_random_users(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "previous.db"

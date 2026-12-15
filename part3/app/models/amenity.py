@@ -7,7 +7,7 @@ class Amenity(BaseModel):
     """Describe an amenity and expose its associated places."""
 
     __tablename__ = "amenities"
-    name = db.Column(db.String(50), nullable=False)
+    name = db.Column(db.String(50), nullable=False, unique=True)
     _checks = {"name": lambda value: text(value, 50)}
 
     def __init__(self, name):

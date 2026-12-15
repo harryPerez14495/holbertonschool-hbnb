@@ -5,7 +5,7 @@ from app.extensions import db
 
 
 def prepare_schema():
-    """Archive only the two known legacy SQLite tables, atomically."""
+    """Prepare and upgrade development SQLite tables atomically."""
     engine = db.engine
     if engine.dialect.name != "sqlite":
         db.create_all()
@@ -37,7 +37,32 @@ def prepare_schema():
                     connection.exec_driver_sql(
                         f'ALTER TABLE "{name}" RENAME TO "task7_{name}"')
             db.metadata.create_all(connection)
+            if "amenities" in tables:
+                _ensure_unique_amenities(connection)
             connection.commit()
         except Exception:
             connection.rollback()
             raise
+
+
+def _ensure_unique_amenities(connection):
+    """Upgrade existing SQLite tables without rewriting any records."""
+    unique = connection.exec_driver_sql("""
+        SELECT 1 FROM pragma_index_list('amenities') AS idx
+        WHERE idx."unique" = 1 AND idx.partial = 0
+          AND (SELECT count(*) FROM pragma_index_info(idx.name)) = 1
+          AND (SELECT name FROM pragma_index_info(idx.name)) = 'name'
+    """).scalar()
+    if unique:
+        return
+    duplicate = connection.exec_driver_sql("""
+        SELECT 1 FROM amenities GROUP BY name HAVING count(*) > 1 LIMIT 1
+    """).scalar()
+    if duplicate:
+        raise RuntimeError(
+            "Duplicate amenity names. Resolve duplicates before restarting. "
+            "No rows were changed."
+        )
+    connection.exec_driver_sql(
+        "CREATE UNIQUE INDEX uq_amenities_name ON amenities(name)"
+    )

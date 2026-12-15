@@ -23,6 +23,15 @@ class AmenityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         return response.json
 
+    def test_unique_names(self):
+        self.create("WiFi")
+        pool = self.create("Pool")
+        duplicate = {"name": "WiFi"}
+        self.assertEqual(self.client.post(URL, json=duplicate).status_code, 400)
+        url = URL + pool["id"]
+        self.assertEqual(self.client.put(url, json=duplicate).status_code, 400)
+        self.assertEqual(self.client.get(url).json, pool)
+
     def test_empty(self):
         result = self.client.get(URL)
         self.assertEqual(result.status_code, 200)
