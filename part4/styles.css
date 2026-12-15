@@ -1,0 +1,372 @@
+/* HBnB - Simple Web Client */
+/* Holberton School - Cohort 30 */
+
+/* Global styles */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f7fa;
+    color: #1e293b;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.6;
+}
+
+/* Header */
+
+header {
+    background-color: #ffffff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 5%;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.logo {
+    width: 142px;
+    height: auto;
+    display: block;
+}
+
+/* Navigation */
+
+nav {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+nav a {
+    color: #0f172a;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+nav a:hover {
+    color: #00796b;
+}
+
+/* Buttons */
+
+.login-button,
+.details-button,
+.submit-button {
+    display: inline-block;
+    background-color: #00796b;
+    color: #ffffff;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.3s, transform 0.3s;
+}
+
+.login-button:hover,
+.details-button:hover,
+.submit-button:hover {
+    background-color: #004d40;
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+/* Main content */
+
+main {
+    flex: 1;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 30px 20px;
+}
+
+h1 {
+    text-align: center;
+    color: #0f172a;
+    font-size: 36px;
+    margin-bottom: 25px;
+}
+
+h2 {
+    color: #0f172a;
+    margin-bottom: 15px;
+}
+
+h3 {
+    color: #00796b;
+    margin-bottom: 10px;
+}
+
+p {
+    margin-bottom: 10px;
+}
+
+/* Filters */
+
+#filter {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    background-color: #ffffff;
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 25px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+}
+
+#filter h2 {
+    margin-bottom: 0;
+    font-size: 20px;
+}
+
+#filter label {
+    font-weight: bold;
+}
+
+#filter select {
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background-color: #ffffff;
+    font-size: 16px;
+}
+
+/* List of places */
+
+#places-list {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit, minmax(min(300px, 100%), 1fr)
+    );
+    justify-content: center;
+}
+
+/* Required place card styles */
+
+.place-card {
+    margin: 20px;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    background-color: #ffffff;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.place-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+}
+
+.place-card h2 {
+    margin-top: 15px;
+}
+
+.place-card p {
+    color: #475569;
+}
+
+.place-card .details-button {
+    margin: 15px 0;
+}
+
+.place-card img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+/* Place details */
+
+.place-details {
+    background-color: #ffffff;
+    padding: 30px;
+    border-radius: 10px;
+    margin-bottom: 30px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.place-info {
+    font-size: 18px;
+    line-height: 1.8;
+}
+
+.place-info h2 {
+    margin-top: 20px;
+}
+
+.place-info ul {
+    padding-left: 25px;
+}
+
+.place-info li {
+    margin-bottom: 8px;
+}
+
+/* Reviews */
+
+#reviews {
+    margin-top: 30px;
+}
+
+/* Required review card styles */
+
+.review-card {
+    margin: 20px;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    background-color: #ffffff;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.07);
+}
+
+.review-card p {
+    color: #475569;
+}
+
+/* Login and review forms */
+
+.login-container,
+.add-review {
+    max-width: 500px;
+    margin: 40px auto;
+    padding: 30px;
+    background-color: #ffffff;
+    border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+.add-review h2 {
+    text-align: center;
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.form label {
+    font-weight: bold;
+    color: #1e293b;
+}
+
+.form input,
+.form textarea,
+.form select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 16px;
+    background-color: #ffffff;
+}
+
+.form input:focus,
+.form textarea:focus,
+.form select:focus {
+    outline: 2px solid #00796b;
+    outline-offset: 2px;
+}
+
+.form textarea {
+    resize: vertical;
+    min-height: 120px;
+}
+
+.submit-button {
+    width: 100%;
+    margin-top: 10px;
+}
+
+#error-message {
+    color: #b91c1c;
+    text-align: center;
+    font-weight: bold;
+}
+
+/* Hidden elements */
+
+[hidden] {
+    display: none !important;
+}
+
+/* Footer */
+
+footer {
+    background-color: #0f172a;
+    color: #ffffff;
+    text-align: center;
+    padding: 20px;
+    margin-top: auto;
+}
+
+footer p {
+    margin: 0;
+}
+
+/* Responsive design */
+
+@media screen and (max-width: 768px) {
+    header {
+        padding: 15px;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .logo {
+        width: 110px;
+    }
+
+    nav {
+        gap: 10px;
+    }
+
+    .login-button {
+        padding: 10px 15px;
+    }
+
+    main {
+        padding: 15px;
+    }
+
+    h1 {
+        font-size: 28px;
+    }
+
+    #filter {
+        flex-direction: column;
+    }
+
+    #filter select {
+        width: 100%;
+    }
+
+    #places-list {
+        grid-template-columns: 1fr;
+    }
+
+    .place-details {
+        padding: 20px;
+    }
+
+    .login-container,
+    .add-review {
+        padding: 20px;
+    }
+}
