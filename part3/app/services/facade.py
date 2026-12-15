@@ -109,7 +109,10 @@ class HBnBFacade:
         """Validate and persist a new amenity."""
         self._check_amenity_data(amenity_data)
         amenity = Amenity(**amenity_data)
-        self.amenity_repo.add(amenity)
+        try:
+            self.amenity_repo.add(amenity)
+        except IntegrityError as exc:
+            raise ValueError("Amenity name already exists") from exc
         return amenity
 
     def get_all_amenities(self):
@@ -121,7 +124,10 @@ class HBnBFacade:
         if self.get_amenity(amenity_id) is None:
             return None
         self._check_amenity_data(amenity_data)
-        self.amenity_repo.update(amenity_id, amenity_data)
+        try:
+            self.amenity_repo.update(amenity_id, amenity_data)
+        except IntegrityError as exc:
+            raise ValueError("Amenity name already exists") from exc
         return self.get_amenity(amenity_id)
 
     def delete_amenity(self, amenity_id):

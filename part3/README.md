@@ -1,4 +1,4 @@
-# HBnB · Part 3 · Tasks 0–8
+# HBnB · Part 3 · Tasks 0–9
 
 The application factory in `app/__init__.py` loads configuration before
 initializing the facade and registering Flask-RESTX namespaces. Each app has
@@ -305,3 +305,46 @@ with app.app_context():
             for review in facade.get_reviews_by_place(place.id):
                 print(review.user.first_name, review.rating)
 ```
+
+## Task 9 — Standalone SQL schema, seed and CRUD
+
+Run these commands from part3 with the virtual environment active.
+
+```bash
+python sql/demo.py
+python -m unittest tests.test_sql_scripts -v
+python -m unittest discover -s tests
+```
+
+The standard-library runner builds instance/task9-demo.sqlite separately
+from the development database. It leaves an existing file untouched.
+No ORM is involved in building or seeding this database. To run the SQL
+directly with the SQLite CLI, choose a fresh local practice file.
+
+```bash
+sqlite3 -bail practice.sqlite < sql/schema.sql
+sqlite3 -bail practice.sqlite < sql/seed.sql
+sqlite3 -bail practice.sqlite < sql/test_crud.sql
+sqlite3 practice.sqlite 'SELECT first_name, last_name, email, is_admin FROM users; SELECT name FROM amenities;'
+```
+
+- schema.sql defines users, places, reviews, amenities and place_amenity.
+  Enable PRAGMA foreign_keys = ON on each new SQLite connection.
+  The standalone schema also requires unique amenity names.
+- seed.sql inserts Admin HBnB and three named amenities with fixed UUIDs.
+  Repeating the script skips the same IDs and does not reset credentials.
+- test_crud.sql uses temporary sample records, checks the joined data
+  after updates, verifies delete cascades and rolls back the transaction.
+
+Only use the fixture admin@hbnb.io with password admin1234 in an isolated
+local demo. The stored credential is a cost-12 bcrypt hash. Never load
+these public credentials into a shared or production database. To try
+the demo API on loopback without changing the default database, run:
+
+```bash
+DATABASE_URL=sqlite:///task9-demo.sqlite HBNB_CONFIG=production python run.py
+```
+
+The tests compare the raw SQL tables and foreign keys with ORM metadata,
+exercise CRUD, validate constraints and log in through the API with
+automatic schema creation disabled.
