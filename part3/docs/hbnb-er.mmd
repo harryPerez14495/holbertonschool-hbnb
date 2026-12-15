@@ -1,0 +1,51 @@
+erDiagram
+    users ||..o{ places : owns
+    users ||..o{ reviews : writes
+    places ||..o{ reviews : receives
+    places ||--o{ place_amenity : offers
+    amenities ||--o{ place_amenity : "appears in"
+
+    users {
+        VARCHAR(36) id PK
+        VARCHAR(50) first_name
+        VARCHAR(50) last_name
+        VARCHAR(254) email UK
+        VARCHAR(128) password "bcrypt hash"
+        BOOLEAN is_admin
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    places {
+        VARCHAR(36) id PK
+        VARCHAR(100) title
+        TEXT description "optional"
+        FLOAT price
+        FLOAT latitude
+        FLOAT longitude
+        VARCHAR(36) owner_id FK "users.id"
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    reviews {
+        VARCHAR(36) id PK
+        TEXT text
+        INTEGER rating "1 to 5"
+        VARCHAR(36) user_id FK "users.id"
+        VARCHAR(36) place_id FK "places.id"
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    amenities {
+        VARCHAR(36) id PK
+        VARCHAR(50) name UK
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    place_amenity {
+        VARCHAR(36) place_id PK, FK "places.id"
+        VARCHAR(36) amenity_id PK, FK "amenities.id"
+    }

@@ -1,4 +1,6 @@
-# HBnB · Part 3 · Tasks 0–9
+# HBnB · Part 3 · Tasks 0–10
+
+[Database diagram](#database-diagram) · [Open the SVG](docs/hbnb-er.svg) · [Mermaid source](docs/hbnb-er.mmd)
 
 The application factory in `app/__init__.py` loads configuration before
 initializing the facade and registering Flask-RESTX namespaces. Each app has
@@ -348,3 +350,93 @@ DATABASE_URL=sqlite:///task9-demo.sqlite HBNB_CONFIG=production python run.py
 The tests compare the raw SQL tables and foreign keys with ORM metadata,
 exercise CRUD, validate constraints and log in through the API with
 automatic schema creation disabled.
+
+## Database diagram
+
+Task 10 · Entity relationships
+
+This diagram follows the five active tables in [schema.sql](sql/schema.sql).
+[Open the full-size SVG](docs/hbnb-er.svg) or
+[edit the Mermaid source](docs/hbnb-er.mmd).
+
+```mermaid
+erDiagram
+    users ||..o{ places : owns
+    users ||..o{ reviews : writes
+    places ||..o{ reviews : receives
+    places ||--o{ place_amenity : offers
+    amenities ||--o{ place_amenity : "appears in"
+
+    users {
+        VARCHAR(36) id PK
+        VARCHAR(50) first_name
+        VARCHAR(50) last_name
+        VARCHAR(254) email UK
+        VARCHAR(128) password "bcrypt hash"
+        BOOLEAN is_admin
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    places {
+        VARCHAR(36) id PK
+        VARCHAR(100) title
+        TEXT description "optional"
+        FLOAT price
+        FLOAT latitude
+        FLOAT longitude
+        VARCHAR(36) owner_id FK "users.id"
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    reviews {
+        VARCHAR(36) id PK
+        TEXT text
+        INTEGER rating "1 to 5"
+        VARCHAR(36) user_id FK "users.id"
+        VARCHAR(36) place_id FK "places.id"
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    amenities {
+        VARCHAR(36) id PK
+        VARCHAR(50) name UK
+        DATETIME created_at
+        DATETIME updated_at
+    }
+
+    place_amenity {
+        VARCHAR(36) place_id PK, FK "places.id"
+        VARCHAR(36) amenity_id PK, FK "amenities.id"
+    }
+```
+
+### Reading the diagram
+
+Two bars indicate exactly one parent. The circle and crow's foot indicate
+zero or more children. A dashed line means the child has an independent
+primary key. A solid line means the parent's key forms part of the child's
+primary key. PK, FK and UK denote primary, foreign and unique keys.
+
+- A user can own many places and write many reviews. Each place has one
+  owner. Every review has one author and refers to one place.
+- A place can receive many reviews. The pair `(user_id, place_id)` must be
+  unique in `reviews`, so one user can review a particular place only once.
+- A place can offer many amenities, and an amenity can be shared by many
+  places. Each row in `place_amenity` links one of each. Its two foreign
+  keys form a composite primary key that prevents duplicate assignments.
+
+Deleting a place removes its reviews and amenity assignments. Shared
+amenities remain available. A user with places or reviews cannot be deleted.
+The unique name marker on amenities reflects the standalone Task 9 SQL.
+The earlier ORM model does not declare this constraint.
+
+### Updating the documentation
+
+Edit the .mmd file and copy its contents into the Mermaid block above.
+Render the source with Mermaid Live Editor or Mermaid CLI and export the
+SVG to docs/hbnb-er.svg. The current export uses Mermaid 11.12.0 with
+a title, key legend and native SVG text for portability. From part3 run
+`python -m unittest tests.test_diagram -v` to compare the diagram with SQL.
