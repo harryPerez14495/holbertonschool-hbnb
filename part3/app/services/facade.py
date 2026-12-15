@@ -5,16 +5,17 @@ from app.models.amenity import Amenity
 from app.models.place import Place
 from app.models.review import Review
 from app.models.user import User, normalize_email
-from app.persistence.repository import InMemoryRepository
+from app.persistence.repository import InMemoryRepository, SQLAlchemyRepository
 
 
 class HBnBFacade:
     """Provide a single service entry point for API resources."""
 
-    def __init__(self, repository_factory=InMemoryRepository):
+    def __init__(self, repository_factory=InMemoryRepository, *, user_repo=None):
         self._users_lock = RLock()
         self._reviews_lock = RLock()
-        self.user_repo = repository_factory()
+        self.user_repo = (SQLAlchemyRepository(User) if user_repo is None
+                          else user_repo)
         self.place_repo = repository_factory()
         self.review_repo = repository_factory()
         self.amenity_repo = repository_factory()
@@ -55,10 +56,7 @@ class HBnBFacade:
                 other = self.get_user_by_email(user_data["email"])
                 if other is not None and other.id != user_id:
                     raise ValueError("Email already registered")
-            if "password" in user_data:
-                user.update_credentials(user_data)
-            else:
-                self.user_repo.update(user_id, user_data)
+            self.user_repo.update(user_id, user_data)
             return user
 
     def get_place(self, place_id):

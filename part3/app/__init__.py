@@ -10,6 +10,8 @@ from flask_restx import Api
 from jwt.exceptions import InvalidTokenError
 
 from app.api.v1 import namespaces
+from app.extensions import db
+from app.persistence.repository import InMemoryRepository
 from app.services import HBnBFacade
 from config import Config, config
 
@@ -35,7 +37,14 @@ def create_app(config_class="config.DevelopmentConfig"):
         raise ValueError("JWT_SECRET_KEY requires at least 32 bytes")
     JWTManager(app)
     app.extensions["bcrypt"] = Bcrypt(app)
-    app.extensions["hbnb_facade"] = HBnBFacade()
+    backend = app.config["USER_REPOSITORY"]
+    if backend == "memory":
+        service = HBnBFacade(user_repo=InMemoryRepository())
+    elif backend == "sqlalchemy":
+        service = HBnBFacade()
+    else:
+        raise ValueError("Unknown USER_REPOSITORY")
+    app.extensions["hbnb_facade"] = service
     auth = {"Bearer": {"type": "apiKey", "in": "header",
                        "name": "Authorization",
                        "description": "Enter Bearer followed by the access token"}}

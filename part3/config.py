@@ -6,6 +6,10 @@ from datetime import timedelta
 class Config:
     """Use conservative defaults and obtain any signing key externally."""
 
+    # Keep existing endpoints operational until User is mapped.
+    USER_REPOSITORY = "memory"
+    SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "sqlite:///hbnb.db")
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
     BCRYPT_LOG_ROUNDS = 12
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)

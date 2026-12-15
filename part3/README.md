@@ -1,4 +1,4 @@
-# HBnB · Part 3 · Tasks 0–4
+# HBnB · Part 3 · Tasks 0–5
 
 The application factory in `app/__init__.py` loads configuration before
 initializing the facade and registering Flask-RESTX namespaces. Each app has
@@ -17,8 +17,8 @@ python3 -m venv .venv
 .venv/bin/python run.py --admin
 ```
 
-In the Holberton sandbox the installer builds a dedicated part3/.venv
-using the system pip with a local target. From part3 run
+In the Holberton sandbox, activate the existing virtual environment
+and run the following commands from part3.
 
 ```bash
 .venv/bin/python -m unittest -v tests.test_passwords
@@ -174,3 +174,58 @@ checks still apply. No API request can reassign ownership or grant a role.
 
 Run `python -m unittest tests.test_admin -v` for administrator tests and
 `python -m unittest discover -s tests` for the full suite.
+
+## Task 5 — SQLAlchemy repository
+
+From part3, install and check the dependencies in the existing environment.
+
+```bash
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+python -m unittest tests.test_sqlalchemy_repository -v
+python -m unittest discover -s tests
+```
+
+The SQLAlchemyRepository in app/persistence/repository.py implements
+add, get, get_all, get_by_attribute, update and delete. It accepts a model
+class and an optional session. Writes commit on success and roll back on
+failure. Updates preserve the model's validation and bcrypt hashing.
+Each write owns its transaction. Avoid mixing unrelated pending changes
+in the same session.
+
+HBnBFacade() now chooses SQLAlchemyRepository(User) for users. The other
+three resources still use memory. The application factory temporarily
+injects a separate InMemoryRepository for users when USER_REPOSITORY is
+"memory" (the current default). This keeps the HTTP API usable before
+mapping. Inspect the SQL configuration without performing any queries:
+
+```python
+from app import create_app
+from app.persistence.repository import SQLAlchemyRepository
+
+app = create_app({"USER_REPOSITORY": "sqlalchemy"})
+assert isinstance(app.extensions["hbnb_facade"].user_repo, SQLAlchemyRepository)
+assert "sqlalchemy" not in app.extensions
+```
+
+The extension in app/extensions.py is unbound. The default URI
+sqlite:///hbnb.db would resolve inside the Flask instance directory.
+No engine, tables or SQLite file are created in Task 5. Repository tests
+simulate sessions, statements and mapper metadata. They do not establish
+that data survives a process restart.
+
+### Next task only
+
+1. Map User with its primary key, unique normalized email, password hash
+   and other persistent fields. Keep the existing validation methods.
+2. Set the database URI before binding the shared db extension in the
+   factory with db.init_app(app). Import mapped models before schema setup.
+3. Prepare the schema once inside an application context. Use a separate
+   temporary database for integration tests.
+4. Select USER_REPOSITORY="sqlalchemy" for the mapped application. Exercise
+   CRUD in an app context, reopen a session, and verify persistence,
+   duplicate email handling, rollback and login after a password change.
+
+References: [Flask-SQLAlchemy quick start](https://flask-sqlalchemy.palletsprojects.com/en/stable/quickstart/)
+and [SQLAlchemy sessions](https://docs.sqlalchemy.org/en/20/orm/session_basics.html).

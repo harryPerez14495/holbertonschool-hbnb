@@ -5,6 +5,7 @@ from uuid import UUID
 from app import create_app
 from app.models import Amenity, BaseModel, Place, Review, User
 from app.services.facade import HBnBFacade
+from app.persistence.repository import InMemoryRepository
 
 
 class ModelTests(unittest.TestCase):
@@ -41,7 +42,7 @@ class ModelTests(unittest.TestCase):
                 setattr(self.owner, key, bad)
 
     def test_email_uniqueness(self):
-        service = HBnBFacade()
+        service = HBnBFacade(user_repo=InMemoryRepository())
         data = dict(first_name="Ana", last_name="Díaz", email=self.owner.email,
                     password="test-only")
         user = service.create_user(data)
