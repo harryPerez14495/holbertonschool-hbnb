@@ -12,6 +12,9 @@ URL = "/api/v1/amenities/"
 class AmenityTests(unittest.TestCase):
     def setUp(self):
         app = create_app("testing")
+        ctx = app.app_context()
+        ctx.push()
+        self.addCleanup(ctx.pop)
         self.client = admin_client(app)
         self.service = app.extensions["hbnb_facade"]
 

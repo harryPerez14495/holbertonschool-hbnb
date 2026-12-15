@@ -1,8 +1,11 @@
 """Manage listings and their relationships with owners and amenities."""
 from math import isfinite
 
+from sqlalchemy.orm import reconstructor
+
+from app.extensions import db
 from .amenity import Amenity
-from .base_model import BaseModel, Field, text
+from .base_model import BaseModel, text
 from .user import User
 
 
@@ -22,25 +25,43 @@ def number(value, bound=None):
 class Place(BaseModel):
     """Represent a listing with one owner, reviews and shared amenities."""
 
-    title = Field(lambda value: text(value, 100))
-    description = Field(lambda value: text(value, optional=True))
-    price = Field(number)
-    latitude = Field(lambda value: number(value, 90))
-    longitude = Field(lambda value: number(value, 180))
+    __tablename__ = "places"
+    title = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    price = db.Column(db.Float, nullable=False)
+    latitude = db.Column(db.Float, nullable=False)
+    longitude = db.Column(db.Float, nullable=False)
+    __table_args__ = (
+        db.CheckConstraint("price > 0"),
+        db.CheckConstraint("latitude BETWEEN -90 AND 90"),
+        db.CheckConstraint("longitude BETWEEN -180 AND 180"),
+    )
+    _checks = {
+        "title": lambda value: text(value, 100),
+        "description": lambda value: text(value, optional=True),
+        "price": number,
+        "latitude": lambda value: number(value, 90),
+        "longitude": lambda value: number(value, 180),
+    }
 
-    __abstract__ = True  # Still stored in memory.
+    @reconstructor
+    def _init_links(self):
+        self._ready = True
+        self._owner = self._owner_id = None
+        self._reviews = {}
+        self._amenities = {}
 
     def __init__(self, title, description=None, price=None, latitude=None,
                  longitude=None, owner=None):
-        if not isinstance(owner, User):
+        if owner is not None and not isinstance(owner, User):
             raise ValueError("Owner must be a User")
         super().__init__(title=title, description=description, price=price,
                          latitude=latitude, longitude=longitude)
-        self._owner = owner
-        self._owner_id = owner.id
-        self._reviews = {}
-        self._amenities = {}
-        owner._places[self.id] = self
+        self._init_links()
+        if owner is not None:
+            self._owner = owner
+            self._owner_id = owner.id
+            owner._places[self.id] = self
 
     @property
     def owner(self):

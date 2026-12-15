@@ -1,8 +1,8 @@
-# HBnB · Part 3 · Tasks 0–6
+# HBnB · Part 3 · Tasks 0–7
 
 The application factory in `app/__init__.py` loads configuration before
 initializing the facade and registering Flask-RESTX namespaces. Each app has
-a separate configuration. Users persist in SQLite by default. The API retains
+a separate configuration. All four entities persist in SQLite by default. The API retains
 the users, amenities, places and reviews routes developed in Part 2.
 
 ## Run from the repository root
@@ -229,9 +229,39 @@ Administrators can edit another account or delete it via DELETE
 return 409. A deleted user's JWT is rejected on the next protected request.
 Duplicate emails return 400. A failed write rolls back the transaction.
 
-Places, amenities and reviews still live in memory and disappear on
-restart. The facade shares reverse links by user ID between requests
-in one process. No other tables are created in this step. Use one
-development process until the remaining entities are mapped.
 Keep the instance directory and database files out of Git. Creating
 missing tables does not migrate an older schema or erase existing rows.
+
+## Task 7 — Scalar persistence for places, reviews and amenities
+
+Each model extends BaseModel and inherits id, created_at and updated_at.
+The facade uses a SQLAlchemyRepository for each of the three new tables.
+
+| Table | Additional stored columns | Validation |
+| --- | --- | --- |
+| places | title, description, price, latitude, longitude | Title up to 100 characters, optional description, positive price and valid coordinates |
+| reviews | text, rating | Nonblank text and an integer from 1 to 5 |
+| amenities | name | Nonblank name up to 50 characters |
+
+The facade provides create, get, get_all, update and delete operations for
+each entity. Use delete_amenity at the service layer. The existing HTTP
+contract for amenities still exposes GET, POST and PUT only.
+
+No foreign keys, association tables or ORM relationships are defined.
+Existing API ownership and display links last for one application process.
+Use one process during this intermediate step. After restart the rows
+remain readable, but owner_id, place_id and user_id can be null and
+nested lists can be empty. Regular users cannot modify unowned rows.
+A place with no known owner cannot receive reviews until its ownership
+can be established. The next task covers persistent relationships.
+
+From part3 with the virtual environment active, run the following checks.
+
+```bash
+python -m unittest tests.test_entity_persistence -v
+python -m unittest discover -s tests
+```
+
+The new tests use temporary SQLite files. Starting the development app
+with `python run.py` adds missing tables to the configured database.
+Use `python run.py --admin` only to create a new administrator.

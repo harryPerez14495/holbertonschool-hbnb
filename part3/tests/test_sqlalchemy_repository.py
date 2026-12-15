@@ -31,7 +31,7 @@ class SQLRepositoryTests(unittest.TestCase):
         self.assertIs(service.user_repo.model, User)
         self.assertIs(service.user_repo.session, db.session)
         for repo in (service.place_repo, service.amenity_repo, service.review_repo):
-            self.assertIsInstance(repo, InMemoryRepository)
+            self.assertIsInstance(repo, SQLAlchemyRepository)
 
     def test_factory_binds_database(self):
         self.assertIs(self.app.extensions["sqlalchemy"], db)

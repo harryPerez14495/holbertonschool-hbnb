@@ -24,36 +24,11 @@ def text(value, limit=None, optional=False):
     return value
 
 
-class Field:
-    """Validate model attributes on both construction and reassignment."""
-
-    def __init__(self, validate):
-        self.validate = validate
-
-    def __set_name__(self, owner, name):
-        self.name = name
-
-    def __get__(self, obj, owner=None):
-        if obj is None:
-            return self
-        return obj.__dict__[self.name]
-
-    def checked(self, value):
-        try:
-            return self.validate(value)
-        except ValueError as error:
-            raise ValueError(f"{self.name}: {error}") from error
-
-    def __set__(self, obj, value):
-        obj.__dict__[self.name] = self.checked(value)
-        if obj._ready:
-            obj.save()
-
-
 class BaseModel(db.Model):
     """Share columns without creating a base table."""
 
     __abstract__ = True
+    _checks = {}
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid4()))
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow,
@@ -70,6 +45,8 @@ class BaseModel(db.Model):
     def __setattr__(self, key, value):
         if key in ("id", "created_at") and getattr(self, "_ready", False):
             raise AttributeError(f"{key} is immutable")
+        if key in self._checks:
+            value = self._checks[key](value)
         super().__setattr__(key, value)
 
     def save(self):
@@ -82,10 +59,10 @@ class BaseModel(db.Model):
             raise ValueError("Expected a dictionary")
         changes = {}
         for key, value in data.items():
-            field = getattr(type(self), key, None) if isinstance(key, str) else None
-            if not isinstance(field, Field):
+            if key not in self._checks:
                 raise ValueError(f"Unknown or protected field: {key}")
-            changes[key] = field.checked(value)
+            changes[key] = self._checks[key](value)
+        for key, value in changes.items():
+            setattr(self, key, value)
         if changes:
-            self.__dict__.update(changes)
             self.save()

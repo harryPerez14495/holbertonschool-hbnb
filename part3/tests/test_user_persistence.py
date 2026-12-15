@@ -70,7 +70,7 @@ class UserPersistenceTests(unittest.TestCase):
         self.assertEqual(UUID(self.uid).version, 4)
         with self.app.app_context():
             schema = inspect(db.engine)
-            self.assertEqual(schema.get_table_names(), ["users"])
+            self.assertIn("users", schema.get_table_names())
             columns = {c["name"] for c in schema.get_columns("users")}
             self.assertEqual(columns, {"id", "created_at", "updated_at", "email",
                                        "password", "first_name", "last_name", "is_admin"})

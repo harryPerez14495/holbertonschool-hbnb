@@ -1,5 +1,8 @@
 """Represent a user's review of one place."""
-from .base_model import BaseModel, Field, text
+from sqlalchemy.orm import reconstructor
+
+from app.extensions import db
+from .base_model import BaseModel, text as validate_text
 from .place import Place
 from .user import User
 
@@ -14,19 +17,28 @@ def rating_value(value):
 class Review(BaseModel):
     """Associate validated review text and a rating with a place and user."""
 
-    text = Field(text)
-    rating = Field(rating_value)
+    __tablename__ = "reviews"
+    text = db.Column(db.Text, nullable=False)
+    rating = db.Column(db.Integer, nullable=False)
+    __table_args__ = (db.CheckConstraint("rating BETWEEN 1 AND 5"),)
+    _checks = {"text": validate_text, "rating": rating_value}
 
-    __abstract__ = True  # Still stored in memory.
-
-    def __init__(self, text, rating, place, user):
+    def __init__(self, text, rating, place=None, user=None):
+        super().__init__(text=text, rating=rating)
+        self._init_links()
+        if place is None and user is None:
+            return
         if not isinstance(place, Place) or not isinstance(user, User):
             raise ValueError("A review requires a Place and a User")
-        super().__init__(text=text, rating=rating)
         self._place = place
         self._user = user
         self._user_id = user.id
         place.add_review(self)
+
+    @reconstructor
+    def _init_links(self):
+        self._ready = True
+        self._place = self._user = self._user_id = None
 
     @property
     def place(self):
@@ -38,7 +50,7 @@ class Review(BaseModel):
 
     @property
     def place_id(self):
-        return self.place.id
+        return self.place.id if self.place is not None else None
 
     @property
     def user_id(self):

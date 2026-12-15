@@ -41,7 +41,7 @@ def create_app(config_class="config.DevelopmentConfig"):
     app.extensions["bcrypt"] = Bcrypt(app)
     backend = app.config["USER_REPOSITORY"]
     if backend == "memory":
-        service = HBnBFacade(user_repo=InMemoryRepository())
+        service = HBnBFacade(InMemoryRepository, user_repo=InMemoryRepository())
     elif backend == "sqlalchemy":
         db.init_app(app)
         service = HBnBFacade()
