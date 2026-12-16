@@ -30,6 +30,41 @@ def build_app(demo=False):
             app.extensions["hbnb_facade"].create_user(dict(
                 first_name="Demo", last_name="Guest",
                 email="demo@example.com", password=password))
+
+            service = app.extensions["hbnb_facade"]
+
+            host = service.create_user(dict(
+                first_name="Ana",
+                last_name="Rivera",
+                email="host@example.com",
+                password=secrets.token_urlsafe(24)
+            ))
+
+            listings = [
+                ("Ponce Garden Camp",
+                 "Beautiful campsite in Ponce.",
+                 10, 18.01, -66.61),
+                ("Old San Juan Room",
+                 "Private room in San Juan.",
+                 50, 18.47, -66.12),
+                ("Adjuntas Cabin",
+                 "Beautiful mountain cabin.",
+                 100, 18.16, -66.72),
+                ("Rincón Beach House",
+                 "Amazing ocean views.",
+                 150, 18.34, -67.25)
+            ]
+
+            for title, description, price, lat, lon in listings:
+                service.create_place(dict(
+                    title=title,
+                    description=description,
+                    price=price,
+                    latitude=lat,
+                    longitude=lon,
+                    owner_id=host.id
+                ))
+
         print("Demo: demo@example.com", "Password:", password, flush=True)
     return app
 
