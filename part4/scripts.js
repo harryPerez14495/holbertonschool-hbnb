@@ -202,3 +202,163 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 window.addEventListener('pageshow', checkAuthentication);
+
+/* Task 3 - Place Details */
+
+function getPlaceIdFromURL() {
+    return new URLSearchParams(window.location.search).get('id');
+}
+
+async function fetchPlaceDetails(token, id) {
+    const headers = token ? {
+        Authorization: 'Bearer ' + token
+    } : {};
+
+    const response = await fetch(
+        '/api/v1/places/' + encodeURIComponent(id),
+        {
+            method: 'GET',
+            headers: headers
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error('Place unavailable');
+    }
+
+    return response.json();
+}
+
+function displayPlaceDetails(place) {
+    const byId = id => document.getElementById(id);
+    const owner = place.owner || {};
+
+    document.querySelector('#place-details h1').textContent =
+        place.title;
+
+    byId('host').textContent = 'Host: ' +
+        ([owner.first_name, owner.last_name]
+            .filter(Boolean).join(' ') || 'Unknown');
+
+    byId('price').textContent = 'Price per night: $' +
+        Number(place.price).toFixed(2);
+
+    byId('location').textContent = 'Location: ' +
+        place.latitude + ', ' + place.longitude;
+
+    byId('description').textContent =
+        place.description || 'No description available.';
+
+    const amenities = byId('amenities');
+    amenities.replaceChildren();
+
+    const names = (place.amenities || []).map(a => a.name);
+
+    for (const name of names.length ? names : ['None listed']) {
+        const li = document.createElement('li');
+        li.textContent = name;
+        amenities.append(li);
+    }
+
+    const list = byId('review-list');
+    list.replaceChildren();
+
+    byId('reviews').hidden = false;
+
+    if (!place.reviews?.length) {
+        list.textContent = 'No reviews yet.';
+    }
+
+    for (const review of place.reviews || []) {
+        const card = document.createElement('article');
+        card.className = 'review-card';
+
+        const author = document.createElement('h3');
+        author.textContent = 'Guest';
+
+        const text = document.createElement('p');
+        text.textContent = review.text;
+
+        const rating = document.createElement('p');
+        rating.textContent = 'Rating: ' + review.rating + '/5';
+
+        card.append(author, text, rating);
+        list.append(card);
+
+        fetch('/api/v1/users/' + encodeURIComponent(review.user_id))
+            .then(r => r.ok ? r.json() : null)
+            .then(user => {
+                if (user) {
+                    author.textContent =
+                        user.first_name + ' ' + user.last_name;
+                }
+            })
+            .catch(() => {});
+    }
+}
+
+async function showReviewForm() {
+    const section = document.getElementById('add-review');
+
+    if (!section) return;
+
+    section.hidden = true;
+
+    const token = checkAuthentication();
+
+    if (!token || !section.dataset.placeId) return;
+
+    try {
+        const response = await fetch('/api/v1/auth/protected', {
+            headers: {
+                Authorization: 'Bearer ' + token
+            }
+        });
+
+        section.hidden = !response.ok ||
+            getCookie('token') !== token;
+
+    } catch {
+        section.hidden = true;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const details = document.getElementById('place-details');
+
+    if (!details) return;
+
+    const id = getPlaceIdFromURL();
+    const token = checkAuthentication();
+
+    try {
+        if (!id) {
+            throw new Error('Missing ID');
+        }
+
+        const place = await fetchPlaceDetails(token, id);
+
+        if (place.id !== id) {
+            throw new Error('Invalid ID');
+        }
+
+        displayPlaceDetails(place);
+
+    } catch {
+        details.querySelector('h1').textContent =
+            id ? 'Place unavailable' : 'Missing place ID';
+
+        details.querySelector('.place-info').hidden = true;
+        return;
+    }
+
+    document.getElementById('add-review').dataset.placeId = id;
+
+    await showReviewForm();
+});
+
+window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+        showReviewForm();
+    }
+});

@@ -22,48 +22,52 @@
 
     <main>
         <section id="place-details" class="place-details">
-            <h1>Luxury Beach House</h1>
+            <h1>Loading place...</h1>
 
             <div class="place-info">
-                <p><strong>Host:</strong> Harry Perez</p>
-                <p><strong>Price per night:</strong> $150</p>
-                <p><strong>Location:</strong> Rincón, Puerto Rico</p>
-
-                <p><strong>Description:</strong>
-                    Beautiful beachfront house with ocean views
-                    and a relaxing atmosphere.
-                </p>
+                <p id="host"></p>
+                <p id="price"></p>
+                <p id="location"></p>
+                <p id="description"></p>
 
                 <h2>Amenities</h2>
-                <ul>
-                    <li>Wi-Fi</li>
-                    <li>Swimming Pool</li>
-                    <li>Air Conditioning</li>
-                    <li>Free Parking</li>
-                </ul>
+                <ul id="amenities"></ul>
             </div>
         </section>
 
-        <section id="reviews">
+        <section id="reviews" hidden>
             <h2>Reviews</h2>
-
-            <article class="review-card">
-                <h3>John Smith</h3>
-                <p>Excellent place and beautiful ocean views!</p>
-                <p><strong>Rating:</strong> 5/5</p>
-            </article>
-
-            <article class="review-card">
-                <h3>Maria Rodriguez</h3>
-                <p>Very comfortable and clean. Highly recommended!</p>
-                <p><strong>Rating:</strong> 4/5</p>
-            </article>
+            <div id="review-list"></div>
         </section>
 
         <section id="add-review" class="add-review" hidden>
             <h2>Add a Review</h2>
-            <a href="add_review.html?id=1"
-               class="details-button">Add Review</a>
+            <form id="review-form" class="form" method="post">
+                <label for="review">Your Review:</label>
+
+                <textarea id="review"
+                          name="review"
+                          rows="6"
+                          placeholder="Write your review here..."
+                          required></textarea>
+
+                <label for="rating">Rating:</label>
+
+                <select id="rating" name="rating" required>
+                    <option value="">Select a rating</option>
+                    <option value="1">1 - Poor</option>
+                    <option value="2">2 - Fair</option>
+                    <option value="3">3 - Good</option>
+                    <option value="4">4 - Very Good</option>
+                    <option value="5">5 - Excellent</option>
+                </select>
+
+                <button type="submit" class="submit-button">
+                    Submit Review
+                </button>
+
+                <p id="error-message" role="alert"></p>
+            </form>
         </section>
     </main>
 
