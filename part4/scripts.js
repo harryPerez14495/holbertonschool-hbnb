@@ -201,7 +201,39 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
-window.addEventListener('pageshow', checkAuthentication);
+async function refreshSession() {
+    const token = checkAuthentication();
+
+    if (token) {
+        try {
+            const res = await fetch('/api/v1/auth/protected', {
+                headers: {
+                    Authorization: 'Bearer ' + token
+                }
+            });
+
+            if (res.status !== 401 ||
+                getCookie('token') !== token) return;
+
+            document.cookie = 'token=; Path=/; Max-Age=0';
+            checkAuthentication();
+
+        } catch {
+            return;
+        }
+    }
+
+    const section = document.getElementById('add-review');
+
+    if (section) section.hidden = true;
+
+    if (document.getElementById('place-name')) {
+        location.replace('index.html');
+    }
+}
+
+window.addEventListener('pageshow', refreshSession);
+window.addEventListener('focus', refreshSession);
 
 /* Task 3 - Place Details */
 

@@ -26,14 +26,6 @@ HBnBFacade provides the entry point used by the API to access
 business operations. It coordinates domain models and delegates
 storage operations to repositories.
 
-## Complete Technical Document
-
-- [PDF edition](HBnB_Technical_Documentation_Harry_Perez.pdf)
-- [Markdown edition](technical_documentation.md)
-
-The complete document includes an introduction, architecture,
-class design, API interactions, and explanatory notes.
-
 ## Source Design Files
 
 - [High-level package diagram](high_level_package_diagram.md)

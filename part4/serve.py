@@ -4,7 +4,7 @@ from pathlib import Path
 import secrets
 import sys
 
-from flask import abort, send_from_directory
+from flask import abort, redirect, request, send_from_directory
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / "part3"))
@@ -17,6 +17,11 @@ FILES = {"index.html", "login.html", "place.html", "add_review.html",
 def build_app(demo=False):
     """Use a disposable in-memory database only when requested."""
     app = create_app("testing" if demo else "development")
+
+    @app.before_request
+    def home():
+        if request.path == "/" and request.method in ("GET", "HEAD"):
+            return redirect("index.html")
 
     @app.get("/<path:filename>")
     def client(filename):
