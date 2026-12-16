@@ -550,3 +550,22 @@ window.addEventListener('pageshow', event => {
         openReviewPage();
     }
 });
+
+// Update the open page when the session cookie expires.
+
+let lastToken = getCookie('token');
+
+setInterval(() => {
+    const current = getCookie('token');
+
+    if (current === lastToken) return;
+
+    lastToken = current;
+
+    refreshSession();
+
+    if (current) {
+        showReviewForm();
+        openReviewPage();
+    }
+}, 2000);

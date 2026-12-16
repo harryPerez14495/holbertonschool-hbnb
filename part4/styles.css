@@ -370,3 +370,12 @@ footer p {
         padding: 20px;
     }
 }
+
+/* Prevent long content from overflowing on mobile devices */
+
+.place-card,
+.place-details,
+.review-card,
+.add-review {
+    overflow-wrap: anywhere;
+}
