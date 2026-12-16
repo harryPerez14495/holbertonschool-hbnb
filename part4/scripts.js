@@ -362,3 +362,159 @@ window.addEventListener('pageshow', event => {
         showReviewForm();
     }
 });
+
+/* Task 4 - Add Review */
+
+function reviewLoginRequired() {
+    document.cookie = 'token=; Path=/; Max-Age=0';
+    window.location.replace('index.html');
+}
+
+async function openReviewPage() {
+    const title = document.getElementById('place-name');
+
+    if (!title) return;
+
+    const form = document.getElementById('review-form');
+    form.hidden = true;
+
+    const token = getCookie('token');
+    const id = getPlaceIdFromURL();
+
+    if (!token) return reviewLoginRequired();
+
+    try {
+        const auth = await fetch('/api/v1/auth/protected', {
+            headers: {
+                Authorization: 'Bearer ' + token
+            }
+        });
+
+        if (auth.status === 401) {
+            return reviewLoginRequired();
+        }
+
+        if (!auth.ok) throw new Error();
+
+        if (!id) {
+            title.textContent = 'Missing place ID.';
+            return;
+        }
+
+        const place = await fetchPlaceDetails(token, id);
+
+        if (place.id !== id) throw new Error();
+
+        title.textContent = place.title;
+        form.hidden = false;
+
+    } catch {
+        title.textContent = 'Could not open this review form.';
+    }
+}
+
+async function submitReview(token, placeId, reviewText, rating) {
+    return fetch('/api/v1/reviews/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + token
+        },
+        body: JSON.stringify({
+            text: reviewText,
+            place_id: placeId,
+            rating: rating
+        })
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('review-form');
+
+    if (!form) return;
+
+    const id = getPlaceIdFromURL();
+    const button = form.querySelector('button[type="submit"]');
+    const message = document.getElementById('error-message');
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+
+        if (button.disabled) return;
+
+        const token = getCookie('token');
+
+        if (!token) return reviewLoginRequired();
+
+        const text = form.elements.review.value.trim();
+        const rating = Number(form.elements.rating.value);
+
+        message.style.color = '';
+
+        if (!id || !text || !Number.isInteger(rating) ||
+            rating < 1 || rating > 5) {
+
+            message.textContent =
+                'Check the place, review and rating.';
+            return;
+        }
+
+        button.disabled = true;
+        message.textContent = '';
+
+        try {
+            const response = await submitReview(
+                token, id, text, rating
+            );
+
+            if (response.status === 401) {
+                return reviewLoginRequired();
+            }
+
+            if (!response.ok) {
+                const data = await response.json()
+                    .catch(() => ({}));
+
+                message.textContent = data.error ||
+                    data.message || 'Review not saved.';
+
+                return;
+            }
+
+            form.reset();
+
+            message.style.color = '#00796b';
+            message.textContent =
+                'Review submitted successfully!';
+
+            if (document.getElementById('place-details')) {
+                try {
+                    const place = await fetchPlaceDetails(
+                        token, id
+                    );
+
+                    displayPlaceDetails(place);
+
+                } catch {
+                    message.textContent +=
+                        ' Reload to see your review.';
+                }
+            }
+
+        } catch {
+            message.textContent =
+                'Could not confirm submission. Check your connection.';
+
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    openReviewPage();
+});
+
+window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+        openReviewPage();
+    }
+});
